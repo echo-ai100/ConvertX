@@ -124,7 +124,9 @@
     "selectMethod": "选择支付方式",
     "paymentHistory": "充值记录",
     "paymentPending": "等待支付",
-    "backToRecharge": "返回充值"
+    "backToRecharge": "返回充值",
+    "tooManyPending": "未支付订单过多,请先完成支付或等待订单过期。",
+    "rateLimited": "下单过于频繁,请稍候再试。"
   },
   "limits": {
     "fileTooLarge": "文件 {name} 超过 {max} MB 大小限制。",

@@ -15,6 +15,7 @@ import { userService } from "./user";
 import { t as translate, detectLocale } from "../locales";
 import { addCredits } from "../helpers/billing";
 import { getUserRole } from "../helpers/userRole";
+import { rechargeOrderLimiter } from "../helpers/limiters";
 import {
   canCreateRechargePayment,
   createPaymentRequest,
@@ -28,7 +29,7 @@ export const recharge = new Elysia()
   .use(userService)
   .get(
     "/recharge",
-    async ({ user, redirect, headers, cookie: { locale } }) => {
+    async ({ user, redirect, headers, query, cookie: { locale } }) => {
       const userLocale = detectLocale(headers["accept-language"], locale?.value);
       if (!user) {
         return redirect(`${WEBROOT}/login`, 302);
@@ -63,6 +64,14 @@ export const recharge = new Elysia()
             <main class="w-full flex-1 px-2 sm:px-4">
               <article class="article">
                 <h1 class="mb-6 text-xl">{translate("recharge.title", userLocale)}</h1>
+
+                {typeof query.error === "string" && (
+                  <p class="mb-4 text-red-400" safe>
+                    {query.error === "too-many-pending"
+                      ? translate("recharge.tooManyPending", userLocale)
+                      : translate("recharge.rateLimited", userLocale)}
+                  </p>
+                )}
 
                 <section class="mb-8">
                   <h2 class="mb-3 text-lg">{translate("recharge.selectAmount", userLocale)}</h2>
@@ -191,6 +200,19 @@ export const recharge = new Elysia()
 
       if (!isPaymentMethod(body.payment_method)) {
         return redirect(`${WEBROOT}/recharge?error=invalid-payment-method`, 302);
+      }
+
+      const pendingCount = db
+        .query(
+          "SELECT COUNT(*) as count FROM payments WHERE user_id = ? AND payment_status = 'pending'",
+        )
+        .get(user.id) as { count: number };
+      if (pendingCount.count >= 5) {
+        return redirect(`${WEBROOT}/recharge?error=too-many-pending`, 302);
+      }
+
+      if (!rechargeOrderLimiter.tryConsume(String(user.id))) {
+        return redirect(`${WEBROOT}/recharge?error=rate-limited`, 302);
       }
 
       db.query(
