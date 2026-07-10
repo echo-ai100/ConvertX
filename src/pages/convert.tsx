@@ -8,7 +8,13 @@ import { Jobs } from "../db/types";
 import { WEBROOT, BILLING_ENABLED, MAX_CONCURRENT_JOBS_PER_USER } from "../helpers/env";
 import { normalizeFiletype } from "../helpers/normalizeFiletype";
 import { userService } from "./user";
-import { calculateJobCredits, deductCredits, refundCredits } from "../helpers/billing";
+import {
+  calculateJobCredits,
+  calculateRefundForFailedFiles,
+  deductCredits,
+  refundCredits,
+} from "../helpers/billing";
+import { FAILURE_STATUSES } from "../helpers/conversionStatus";
 import { BaseHtml } from "../components/base";
 import { Header } from "../components/header";
 import { ACCOUNT_REGISTRATION, ALLOW_UNAUTHENTICATED, HIDE_HISTORY } from "../helpers/env";
@@ -165,7 +171,7 @@ export const convert = new Elysia().use(userService).post(
       })
       .catch((error) => {
         console.error("Error in conversion process:", error);
-        // Refund credits on failure
+        // 只退失败文件的积分;成功文件的消耗不退
         if (BILLING_ENABLED && jobId.value) {
           const job = db
             .query("SELECT credits_charged FROM jobs WHERE id = ?")
@@ -173,7 +179,24 @@ export const convert = new Elysia().use(userService).post(
             credits_charged: number;
           } | null;
           if (job && job.credits_charged > 0) {
-            refundCredits(user.id, job.credits_charged, Number(jobId.value));
+            const placeholders = FAILURE_STATUSES.map(() => "?").join(",");
+            const failedRows = db
+              .query(
+                `SELECT file_name FROM file_names WHERE job_id = ? AND status IN (${placeholders})`,
+              )
+              .all(jobId.value, ...FAILURE_STATUSES) as { file_name: string }[];
+            // 没有文件级失败记录说明是意外异常(如磁盘错误),整单退款兜底
+            const refund =
+              failedRows.length > 0
+                ? calculateRefundForFailedFiles(
+                    failedRows.map((row) => row.file_name),
+                    userUploadsDir,
+                    job.credits_charged,
+                  )
+                : job.credits_charged;
+            if (refund > 0) {
+              refundCredits(user.id, refund, Number(jobId.value));
+            }
           }
         }
         if (jobId.value) {

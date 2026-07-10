@@ -69,6 +69,22 @@ export function recordCreditTransaction(
   ).run(userId, amount, type, referenceId, description, new Date().toISOString());
 }
 
+export function calculateRefundForFailedFiles(
+  failedFileNames: string[],
+  userUploadsDir: string,
+  creditsCharged: number,
+): number {
+  let refund = 0;
+  for (const fileName of failedFileNames) {
+    const file = Bun.file(`${userUploadsDir}${fileName}`);
+    if (file.size > 0) {
+      const ext = fileName.includes(".") ? (fileName.split(".").pop() ?? "") : "";
+      refund += calculateFileCredits(file.size, normalizeFiletype(ext));
+    }
+  }
+  return Math.min(refund, creditsCharged);
+}
+
 export function getUserCredits(userId: string | number): number {
   const user = db.query("SELECT credits FROM users WHERE id = ?").get(userId) as {
     credits: number;
