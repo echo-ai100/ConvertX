@@ -106,6 +106,7 @@ All are optional, JWT_SECRET is recommended to be set.
 | MIN_FREE_DISK_GB             | 5                                                  | Reject new uploads when free disk space falls below this watermark (GB)                                                                                       |
 | MAX_CONCURRENT_JOBS_PER_USER | 2                                                  | Maximum number of in-flight conversion jobs per user                                                                                                          |
 | CONVERSION_TIMEOUT_MINUTES   | 10                                                 | Kill a conversion process (and its process group) after this many minutes                                                                                     |
+| TRUST_PROXY                  | false                                              | Trust the rightmost X-Forwarded-For hop for rate limiting. Enable only behind a reverse proxy that appends client IPs                                        |
 
 ### Docker images
 

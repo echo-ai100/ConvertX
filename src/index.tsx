@@ -6,6 +6,7 @@ import "./helpers/printVersions";
 import db from "./db/db";
 import { Jobs } from "./db/types";
 import { AUTO_DELETE_EVERY_N_HOURS, MAX_FILE_SIZE_MB, WEBROOT } from "./helpers/env";
+import { reconcileStalePendingJobs } from "./helpers/jobs";
 import { chooseConverter } from "./pages/chooseConverter";
 import { convert } from "./pages/convert";
 import { deleteFile } from "./pages/deleteFile";
@@ -85,6 +86,10 @@ app.listen({
 });
 
 console.log(`🦊 Elysia is running at http://${app.server?.hostname}:${app.server?.port}${WEBROOT}`);
+
+// Fail out jobs stranded in 'pending' by an unclean restart and refund any
+// credits already charged for them.
+reconcileStalePendingJobs();
 
 const clearJobs = () => {
   const jobs = db

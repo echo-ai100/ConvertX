@@ -223,12 +223,24 @@ export const user = new Elysia()
   })
   .post(
     "/register",
-    async ({ body: { email, password }, set, redirect, jwt, headers, cookie: { auth } }) => {
+    async ({
+      body: { email, password },
+      set,
+      redirect,
+      jwt,
+      headers,
+      cookie: { auth },
+      server,
+      request,
+    }) => {
       if (!ACCOUNT_REGISTRATION && !FIRST_RUN) {
         return redirect(`${WEBROOT}/login`, 302);
       }
 
-      if (!FIRST_RUN && !registrationLimiter.tryConsume(getClientIp(headers))) {
+      if (
+        !FIRST_RUN &&
+        !registrationLimiter.tryConsume(getClientIp(headers, server?.requestIP(request)?.address))
+      ) {
         set.status = 429;
         return {
           message: "Too many attempts. Please try again later.",
@@ -376,8 +388,17 @@ export const user = new Elysia()
   )
   .post(
     "/login",
-    async function handler({ body, set, redirect, jwt, headers, cookie: { auth } }) {
-      if (!loginLimiter.tryConsume(getClientIp(headers))) {
+    async function handler({
+      body,
+      set,
+      redirect,
+      jwt,
+      headers,
+      cookie: { auth },
+      server,
+      request,
+    }) {
+      if (!loginLimiter.tryConsume(getClientIp(headers, server?.requestIP(request)?.address))) {
         set.status = 429;
         return {
           message: "Too many attempts. Please try again later.",

@@ -1,7 +1,14 @@
+export function parsePositiveNumber(raw: string | undefined, fallback: number): number {
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
 export const ACCOUNT_REGISTRATION =
   process.env.ACCOUNT_REGISTRATION?.toLowerCase() === "true" || false;
 
 export const HTTP_ALLOWED = process.env.HTTP_ALLOWED?.toLowerCase() === "true" || false;
+
+export const TRUST_PROXY = process.env.TRUST_PROXY?.toLowerCase() === "true" || false;
 
 export const ALLOW_UNAUTHENTICATED =
   process.env.ALLOW_UNAUTHENTICATED?.toLowerCase() === "true" || false;
@@ -42,22 +49,18 @@ export const UNAUTHENTICATED_USER_SHARING =
 
 export const TIMEZONE = process.env.TZ || undefined;
 
-export const MAX_FILE_SIZE_MB = process.env.MAX_FILE_SIZE_MB
-  ? Number(process.env.MAX_FILE_SIZE_MB)
-  : 100;
+export const MAX_FILE_SIZE_MB = parsePositiveNumber(process.env.MAX_FILE_SIZE_MB, 100);
 
-export const MAX_FILES_PER_JOB = process.env.MAX_FILES_PER_JOB
-  ? Number(process.env.MAX_FILES_PER_JOB)
-  : 20;
+export const MAX_FILES_PER_JOB = parsePositiveNumber(process.env.MAX_FILES_PER_JOB, 20);
 
-export const MIN_FREE_DISK_GB = process.env.MIN_FREE_DISK_GB
-  ? Number(process.env.MIN_FREE_DISK_GB)
-  : 5;
+export const MIN_FREE_DISK_GB = parsePositiveNumber(process.env.MIN_FREE_DISK_GB, 5);
 
-export const MAX_CONCURRENT_JOBS_PER_USER = process.env.MAX_CONCURRENT_JOBS_PER_USER
-  ? Number(process.env.MAX_CONCURRENT_JOBS_PER_USER)
-  : 2;
+export const MAX_CONCURRENT_JOBS_PER_USER = parsePositiveNumber(
+  process.env.MAX_CONCURRENT_JOBS_PER_USER,
+  2,
+);
 
-export const CONVERSION_TIMEOUT_MINUTES = process.env.CONVERSION_TIMEOUT_MINUTES
-  ? Number(process.env.CONVERSION_TIMEOUT_MINUTES)
-  : 10;
+export const CONVERSION_TIMEOUT_MINUTES = parsePositiveNumber(
+  process.env.CONVERSION_TIMEOUT_MINUTES,
+  10,
+);

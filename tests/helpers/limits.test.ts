@@ -1,5 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import { exceedsFileCount, hasEnoughDisk, isFileTooLarge } from "../../src/helpers/limits";
+import { parsePositiveNumber } from "../../src/helpers/env";
+
+describe("parsePositiveNumber", () => {
+  test("NaN string falls back", () => {
+    expect(parsePositiveNumber("abc", 42)).toBe(42);
+  });
+  test("zero falls back", () => {
+    expect(parsePositiveNumber("0", 42)).toBe(42);
+  });
+  test("negative falls back", () => {
+    expect(parsePositiveNumber("-5", 42)).toBe(42);
+  });
+  test("valid positive number is used", () => {
+    expect(parsePositiveNumber("15", 42)).toBe(15);
+  });
+  test("undefined falls back", () => {
+    expect(parsePositiveNumber(undefined, 42)).toBe(42);
+  });
+});
 
 describe("isFileTooLarge", () => {
   test("under the limit is allowed", () => {

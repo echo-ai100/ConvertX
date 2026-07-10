@@ -40,13 +40,33 @@ describe("createRateLimiter", () => {
 });
 
 describe("getClientIp", () => {
-  test("takes first hop of x-forwarded-for", () => {
-    expect(getClientIp({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" })).toBe("1.2.3.4");
+  test("trustProxy=true takes rightmost hop of x-forwarded-for", () => {
+    expect(getClientIp({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }, "9.9.9.9", true)).toBe(
+      "10.0.0.1",
+    );
   });
-  test("falls back to x-real-ip", () => {
-    expect(getClientIp({ "x-real-ip": "5.6.7.8" })).toBe("5.6.7.8");
+
+  test("trustProxy=true with spoofed-then-appended header returns rightmost hop", () => {
+    expect(getClientIp({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }, undefined, true)).toBe("1.2.3.4");
   });
-  test("falls back to unknown", () => {
-    expect(getClientIp({})).toBe("unknown");
+
+  test("trustProxy=false ignores x-forwarded-for entirely and returns socket address", () => {
+    expect(getClientIp({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }, "9.9.9.9", false)).toBe(
+      "9.9.9.9",
+    );
+  });
+
+  test("trustProxy=true with no x-forwarded-for falls back to socket address", () => {
+    expect(getClientIp({}, "9.9.9.9", true)).toBe("9.9.9.9");
+  });
+
+  test("falls back to unknown when both x-forwarded-for and socket address are absent", () => {
+    expect(getClientIp({}, undefined, false)).toBe("unknown");
+    expect(getClientIp({}, undefined, true)).toBe("unknown");
+  });
+
+  test("x-real-ip is ignored", () => {
+    expect(getClientIp({ "x-real-ip": "5.6.7.8" }, undefined, false)).toBe("unknown");
+    expect(getClientIp({ "x-real-ip": "5.6.7.8" }, "9.9.9.9", true)).toBe("9.9.9.9");
   });
 });

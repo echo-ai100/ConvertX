@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import db from "../db/db";
 import { getFormatCategory, CATEGORY_COEFFICIENTS } from "./formatCategory";
 import { normalizeFiletype } from "./normalizeFiletype";
@@ -37,11 +38,18 @@ export function deductCredits(
   return true;
 }
 
-export function refundCredits(userId: string | number, amount: number, jobId: number | null): void {
-  db.query("UPDATE users SET credits = credits + ? WHERE id = ?").run(amount, userId);
-  db.query(
-    "INSERT INTO credit_transactions (user_id, amount, type, reference_id, description, date_created) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(userId, amount, "refund", jobId, `Refund for job #${jobId}`, new Date().toISOString());
+export function refundCredits(
+  userId: string | number,
+  amount: number,
+  jobId: number | null,
+  database: Database = db,
+): void {
+  database.query("UPDATE users SET credits = credits + ? WHERE id = ?").run(amount, userId);
+  database
+    .query(
+      "INSERT INTO credit_transactions (user_id, amount, type, reference_id, description, date_created) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .run(userId, amount, "refund", jobId, `Refund for job #${jobId}`, new Date().toISOString());
 }
 
 export function addCredits(

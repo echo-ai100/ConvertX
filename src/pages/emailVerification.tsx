@@ -93,7 +93,7 @@ export const emailVerification = new Elysia()
   )
   .post(
     "/verify-email/send",
-    async ({ body, redirect, headers, cookie: { locale } }) => {
+    async ({ body, redirect, headers, cookie: { locale }, server, request }) => {
       const userLocale = detectLocale(headers["accept-language"], locale?.value);
       const { email, password, referral_code } = body;
 
@@ -105,7 +105,9 @@ export const emailVerification = new Elysia()
         return redirect(`${WEBROOT}/login`, 302);
       }
 
-      if (!registrationLimiter.tryConsume(getClientIp(headers))) {
+      if (
+        !registrationLimiter.tryConsume(getClientIp(headers, server?.requestIP(request)?.address))
+      ) {
         return redirect(`${WEBROOT}/register?error=rate-limited`, 302);
       }
 

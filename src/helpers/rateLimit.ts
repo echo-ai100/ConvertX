@@ -1,3 +1,5 @@
+import { TRUST_PROXY } from "./env";
+
 type RateLimiterConfig = {
   capacity: number;
   refillPerMinute: number;
@@ -62,14 +64,20 @@ export function createRateLimiter(
   };
 }
 
-export function getClientIp(headers: Record<string, string | undefined>): string {
-  const forwarded = headers["x-forwarded-for"];
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) {
-      return first;
+export function getClientIp(
+  headers: Record<string, string | undefined>,
+  socketAddress?: string,
+  trustProxy: boolean = TRUST_PROXY,
+): string {
+  if (trustProxy) {
+    const forwarded = headers["x-forwarded-for"];
+    if (forwarded) {
+      const hops = forwarded.split(",");
+      const last = hops[hops.length - 1]?.trim();
+      if (last) {
+        return last;
+      }
     }
   }
-  const realIp = headers["x-real-ip"]?.trim();
-  return realIp || "unknown";
+  return socketAddress || "unknown";
 }
