@@ -5,7 +5,7 @@ import { outputDir, uploadsDir } from "..";
 import { handleConvert } from "../converters/main";
 import db from "../db/db";
 import { Jobs } from "../db/types";
-import { WEBROOT, BILLING_ENABLED } from "../helpers/env";
+import { WEBROOT, BILLING_ENABLED, MAX_CONCURRENT_JOBS_PER_USER } from "../helpers/env";
 import { normalizeFiletype } from "../helpers/normalizeFiletype";
 import { userService } from "./user";
 import { calculateJobCredits, deductCredits, refundCredits } from "../helpers/billing";
@@ -70,6 +70,42 @@ export const convert = new Elysia().use(userService).post(
 
     if (!Array.isArray(fileNames) || fileNames.length === 0) {
       return redirect(`${WEBROOT}/`, 302);
+    }
+
+    const activeJobs = db
+      .query(
+        "SELECT COUNT(*) as count FROM jobs WHERE user_id = ? AND status = 'pending' AND id != ?",
+      )
+      .get(user.id, jobId.value) as { count: number };
+    if (activeJobs.count >= MAX_CONCURRENT_JOBS_PER_USER) {
+      const userLocale = detectLocale(headers["accept-language"], undefined);
+      return (
+        <BaseHtml webroot={WEBROOT} title="ConvertX | Too Many Jobs" locale={userLocale}>
+          <>
+            <Header
+              webroot={WEBROOT}
+              accountRegistration={ACCOUNT_REGISTRATION}
+              allowUnauthenticated={ALLOW_UNAUTHENTICATED}
+              hideHistory={HIDE_HISTORY}
+              loggedIn
+              locale={userLocale}
+              userRole={getUserRole(user.id)}
+            />
+            <main class="w-full flex-1 px-2 sm:px-4">
+              <article class="article">
+                <h1 class="mb-4 text-xl">
+                  {translate("limits.tooManyJobs", userLocale, {
+                    max: String(MAX_CONCURRENT_JOBS_PER_USER),
+                  })}
+                </h1>
+                <a href={`${WEBROOT}/history`} class="btn-primary inline-block">
+                  {translate("nav.history", userLocale)}
+                </a>
+              </article>
+            </main>
+          </>
+        </BaseHtml>
+      );
     }
 
     // Billing check

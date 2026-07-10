@@ -131,6 +131,7 @@
   "limits": {
     "fileTooLarge": "文件 {name} 超过 {max} MB 大小限制。",
     "tooManyFiles": "单个任务最多包含 {max} 个文件。",
-    "diskFull": "服务器存储空间暂时不足,请稍后再试。"
+    "diskFull": "服务器存储空间暂时不足,请稍后再试。",
+    "tooManyJobs": "您已有 {max} 个转换任务进行中,请等待完成后再发起新任务。"
   }
 }
