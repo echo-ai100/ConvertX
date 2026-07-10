@@ -35,9 +35,29 @@ export const LANGUAGE = process.env.LANGUAGE?.toLowerCase() || "en";
 export const MAX_CONVERT_PROCESS =
   process.env.MAX_CONVERT_PROCESS && Number(process.env.MAX_CONVERT_PROCESS) > 0
     ? Number(process.env.MAX_CONVERT_PROCESS)
-    : 0;
+    : 2;
 
 export const UNAUTHENTICATED_USER_SHARING =
   process.env.UNAUTHENTICATED_USER_SHARING?.toLowerCase() === "true" || false;
 
 export const TIMEZONE = process.env.TZ || undefined;
+
+export const MAX_FILE_SIZE_MB = process.env.MAX_FILE_SIZE_MB
+  ? Number(process.env.MAX_FILE_SIZE_MB)
+  : 100;
+
+export const MAX_FILES_PER_JOB = process.env.MAX_FILES_PER_JOB
+  ? Number(process.env.MAX_FILES_PER_JOB)
+  : 20;
+
+export const MIN_FREE_DISK_GB = process.env.MIN_FREE_DISK_GB
+  ? Number(process.env.MIN_FREE_DISK_GB)
+  : 5;
+
+export const MAX_CONCURRENT_JOBS_PER_USER = process.env.MAX_CONCURRENT_JOBS_PER_USER
+  ? Number(process.env.MAX_CONCURRENT_JOBS_PER_USER)
+  : 2;
+
+export const CONVERSION_TIMEOUT_MINUTES = process.env.CONVERSION_TIMEOUT_MINUTES
+  ? Number(process.env.CONVERSION_TIMEOUT_MINUTES)
+  : 10;
