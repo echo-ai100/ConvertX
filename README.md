@@ -100,7 +100,12 @@ All are optional, JWT_SECRET is recommended to be set.
 | HIDE_HISTORY                 | false                                              | Hide the history page                                                                                                                                         |
 | LANGUAGE                     | en                                                 | Language to format date strings in, specified as a [BCP 47 language tag](https://en.wikipedia.org/wiki/IETF_language_tag)                                     |
 | UNAUTHENTICATED_USER_SHARING | false                                              | Shares conversion history between all unauthenticated users                                                                                                   |
-| MAX_CONVERT_PROCESS          | 0                                                  | Maximum number of concurrent conversion processes allowed. Set to 0 for unlimited.                                                                            |
+| MAX_CONVERT_PROCESS          | 2                                                  | Maximum number of concurrent conversion processes allowed. Set to 0 for unlimited.                                                                            |
+| MAX_FILE_SIZE_MB             | 100                                                | Maximum size of a single uploaded file in MB                                                                                                                  |
+| MAX_FILES_PER_JOB            | 20                                                 | Maximum number of files in a single conversion job                                                                                                            |
+| MIN_FREE_DISK_GB             | 5                                                  | Reject new uploads when free disk space falls below this watermark (GB)                                                                                       |
+| MAX_CONCURRENT_JOBS_PER_USER | 2                                                  | Maximum number of in-flight conversion jobs per user                                                                                                          |
+| CONVERSION_TIMEOUT_MINUTES   | 10                                                 | Kill a conversion process (and its process group) after this many minutes                                                                                     |
 
 ### Docker images
 

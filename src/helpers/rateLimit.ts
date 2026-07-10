@@ -10,7 +10,7 @@ type Bucket = {
 
 const MAX_TRACKED_KEYS = 10_000;
 
-export type RateLimiter = {
+type RateLimiter = {
   tryConsume(key: string): boolean;
 };
 
