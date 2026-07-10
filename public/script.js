@@ -209,8 +209,6 @@ const uploadFile = (file) => {
   xhr.open("POST", `${webroot}/upload`, true);
 
   xhr.onload = () => {
-    let data = JSON.parse(xhr.responseText);
-
     pendingFiles -= 1;
     if (pendingFiles === 0) {
       if (formatSelected) {
@@ -222,7 +220,26 @@ const uploadFile = (file) => {
     //Remove the progress bar when upload is done
     let progressbar = file.htmlRow.getElementsByTagName("progress");
     progressbar[0].parentElement.remove();
-    console.log(data);
+
+    if (xhr.status >= 400) {
+      let message = "Upload failed.";
+      try {
+        message = JSON.parse(xhr.responseText).message || message;
+      } catch {
+        // keep default message
+      }
+      const index = fileNames.indexOf(file.name);
+      if (index !== -1) {
+        fileNames.splice(index, 1);
+      }
+      const errorCell = document.createElement("td");
+      errorCell.textContent = message;
+      errorCell.style.color = "#f87171";
+      file.htmlRow.appendChild(errorCell);
+      return;
+    }
+
+    console.log(JSON.parse(xhr.responseText));
   };
 
   xhr.upload.onprogress = (e) => {

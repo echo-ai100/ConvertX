@@ -46,7 +46,8 @@ const enDefaults: Record<string, string> = {
   "history.status": "Status",
   "history.actions": "Actions",
   "history.deleteSelected": "Delete Selected",
-  "history.confirmDelete": "Are you sure you want to delete {count} job(s)? This action cannot be undone.",
+  "history.confirmDelete":
+    "Are you sure you want to delete {count} job(s)? This action cannot be undone.",
   "history.deleteSuccess": "Successfully deleted {count} job(s).{failed}",
   "history.deleteFailed": " Failed to delete {count} job(s).",
   "history.deleteError": "An error occurred while deleting jobs. Please try again.",
@@ -126,6 +127,9 @@ const enDefaults: Record<string, string> = {
   "recharge.paymentHistory": "Payment History",
   "recharge.paymentPending": "Payment Pending",
   "recharge.backToRecharge": "Back to Recharge",
+  "limits.fileTooLarge": "File {name} exceeds the {max} MB size limit.",
+  "limits.tooManyFiles": "A job can contain at most {max} files.",
+  "limits.diskFull": "Server storage is temporarily full. Please try again later.",
 };
 
 export function t(key: string, locale: string, vars?: Record<string, string | number>): string {

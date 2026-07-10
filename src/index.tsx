@@ -5,7 +5,7 @@ import { Elysia } from "elysia";
 import "./helpers/printVersions";
 import db from "./db/db";
 import { Jobs } from "./db/types";
-import { AUTO_DELETE_EVERY_N_HOURS, WEBROOT } from "./helpers/env";
+import { AUTO_DELETE_EVERY_N_HOURS, MAX_FILE_SIZE_MB, WEBROOT } from "./helpers/env";
 import { chooseConverter } from "./pages/chooseConverter";
 import { convert } from "./pages/convert";
 import { deleteFile } from "./pages/deleteFile";
@@ -79,7 +79,10 @@ if (process.env.NODE_ENV !== "production") {
   });
 }
 
-app.listen(process.env.PORT || 3000);
+app.listen({
+  port: Number(process.env.PORT) || 3000,
+  maxRequestBodySize: (MAX_FILE_SIZE_MB + 10) * 1024 * 1024,
+});
 
 console.log(`🦊 Elysia is running at http://${app.server?.hostname}:${app.server?.port}${WEBROOT}`);
 

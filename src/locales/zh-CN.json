@@ -123,5 +123,10 @@
     "paymentHistory": "充值记录",
     "paymentPending": "等待支付",
     "backToRecharge": "返回充值"
+  },
+  "limits": {
+    "fileTooLarge": "文件 {name} 超过 {max} MB 大小限制。",
+    "tooManyFiles": "单个任务最多包含 {max} 个文件。",
+    "diskFull": "服务器存储空间暂时不足,请稍后再试。"
   }
 }
