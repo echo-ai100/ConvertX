@@ -20,6 +20,8 @@ import {
   buildVerificationRedirectUrl,
   isValidPasswordForRegistration,
 } from "../helpers/registration";
+import { registrationLimiter } from "../helpers/limiters";
+import { getClientIp } from "../helpers/rateLimit";
 
 type PendingRegistration = {
   password_hash: string;
@@ -101,6 +103,10 @@ export const emailVerification = new Elysia()
 
       if (!ACCOUNT_REGISTRATION) {
         return redirect(`${WEBROOT}/login`, 302);
+      }
+
+      if (!registrationLimiter.tryConsume(getClientIp(headers))) {
+        return redirect(`${WEBROOT}/register?error=rate-limited`, 302);
       }
 
       const existingPending = db

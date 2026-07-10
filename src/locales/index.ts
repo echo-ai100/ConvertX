@@ -76,6 +76,8 @@ const enDefaults: Record<string, string> = {
   "auth.verifyCodeInvalid": "Invalid verification code",
   "auth.resendCode": "Resend Code",
   "auth.referralCode": "Referral Code (optional)",
+  "auth.rateLimited": "Too many attempts. Please try again later.",
+  "auth.invalidPassword": "Password does not meet requirements.",
   "common.poweredBy": "Powered by",
   "common.reportIssues": "Report any issues on",
   "errors.jobNotFound": "Job not found.",

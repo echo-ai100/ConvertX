@@ -17,6 +17,8 @@ import {
 import { t as translate, detectLocale } from "../locales";
 import { sendVerificationCode, generateVerificationCode } from "../helpers/email";
 import { getUserRole } from "../helpers/userRole";
+import { loginLimiter, registrationLimiter } from "../helpers/limiters";
+import { getClientIp } from "../helpers/rateLimit";
 
 export let FIRST_RUN = db.query("SELECT * FROM users").get() === null || false;
 
@@ -162,6 +164,13 @@ export const user = new Elysia()
             `}
           >
             <article class="article">
+              {typeof query.error === "string" && (
+                <p class="mb-4 text-red-400" safe>
+                  {query.error === "rate-limited"
+                    ? translate("auth.rateLimited", userLocale)
+                    : translate("auth.invalidPassword", userLocale)}
+                </p>
+              )}
               <form
                 method="post"
                 action={`${WEBROOT}/verify-email/send`}
@@ -214,9 +223,16 @@ export const user = new Elysia()
   })
   .post(
     "/register",
-    async ({ body: { email, password }, set, redirect, jwt, cookie: { auth } }) => {
+    async ({ body: { email, password }, set, redirect, jwt, headers, cookie: { auth } }) => {
       if (!ACCOUNT_REGISTRATION && !FIRST_RUN) {
         return redirect(`${WEBROOT}/login`, 302);
+      }
+
+      if (!FIRST_RUN && !registrationLimiter.tryConsume(getClientIp(headers))) {
+        set.status = 429;
+        return {
+          message: "Too many attempts. Please try again later.",
+        };
       }
 
       if (FIRST_RUN) {
@@ -360,7 +376,14 @@ export const user = new Elysia()
   )
   .post(
     "/login",
-    async function handler({ body, set, redirect, jwt, cookie: { auth } }) {
+    async function handler({ body, set, redirect, jwt, headers, cookie: { auth } }) {
+      if (!loginLimiter.tryConsume(getClientIp(headers))) {
+        set.status = 429;
+        return {
+          message: "Too many attempts. Please try again later.",
+        };
+      }
+
       const existingUser = db.query("SELECT * FROM users WHERE email = ?").as(User).get(body.email);
 
       if (!existingUser) {
