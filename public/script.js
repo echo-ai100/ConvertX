@@ -174,7 +174,9 @@ const deleteRow = (target) => {
 
   // remove from fileNames
   const index = fileNames.indexOf(filename);
-  fileNames.splice(index, 1);
+  if (index !== -1) {
+    fileNames.splice(index, 1);
+  }
 
   // reset fileInput
   fileInput.value = "";
