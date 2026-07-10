@@ -1,4 +1,4 @@
-import { execFile as execFileOriginal } from "node:child_process";
+import { execFileWithTimeout as execFileOriginal } from "./execFile";
 import { ExecFileFn } from "./types";
 
 export const properties = {
