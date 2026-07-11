@@ -24,7 +24,7 @@ export function convert(
 
     execFile(
       "latexmk",
-      ["-xelatex", "-interaction=nonstopmode", `-output-directory=${outputPath}`, filePath],
+      ["-xelatex", "-no-shell-escape", "-interaction=nonstopmode", `-output-directory=${outputPath}`, filePath],
       (error, stdout, stderr) => {
         if (error) {
           reject(`error: ${error}`);
