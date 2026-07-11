@@ -181,6 +181,39 @@ describe("reconcilePendingOrders", () => {
     expect(seenMethods.sort()).toEqual(["alipay", "wechat"]);
   });
 
+  test("a gatewayFor that throws for one payment_method does not block other rows, still expires an old row, and leaves a recent row pending", async () => {
+    insertPayment(db, "CX-OLD-BROKEN", VERY_OLD, "wechat");
+    insertPayment(db, "CX-RECENT-BROKEN", STALE, "wechat");
+    insertPayment(db, "CX-OK", STALE, "alipay");
+
+    const gatewayFor = (method: PaymentMethod): PaymentGateway => {
+      if (method === "wechat") {
+        throw new Error("WECHAT_MCH_ID is not configured");
+      }
+      return {
+        createOrder: () => {
+          throw new Error("not used");
+        },
+        parseNotify: () => {
+          throw new Error("not used");
+        },
+        queryOrder: async () => "paid" as QueryResult,
+      };
+    };
+
+    const result = await reconcilePendingOrders(db, gatewayFor, () => NOW);
+
+    // (a) the alipay row is unaffected by the wechat row throwing.
+    expect(result.fulfilled).toBe(1);
+    expect(paymentStatus(db, "CX-OK")).toBe("completed");
+    // (b) an old order whose gateway throws still gets expired.
+    expect(paymentStatus(db, "CX-OLD-BROKEN")).toBe("expired");
+    // (c) a recent (but stale-enough-to-query) order whose gateway throws is
+    // left pending rather than crashing the batch.
+    expect(paymentStatus(db, "CX-RECENT-BROKEN")).toBe("pending");
+    expect(result.expired).toBe(1);
+  });
+
   test("duplicate reconcile runs after a paid fulfillment do not double-grant credits (idempotent)", async () => {
     insertPayment(db, "CX-PAID2", STALE);
     const gw = fakeGatewayFor({ "CX-PAID2": "paid" });

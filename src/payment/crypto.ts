@@ -63,7 +63,14 @@ export function extractSignedJsonNode(rawText: string, nodeKey: string): string 
   }
 
   let i = keyIndex + marker.length;
-  while (i < rawText.length && (rawText[i] === " " || rawText[i] === "\t" || rawText[i] === ":")) {
+  while (
+    i < rawText.length &&
+    (rawText[i] === " " ||
+      rawText[i] === "\t" ||
+      rawText[i] === "\n" ||
+      rawText[i] === "\r" ||
+      rawText[i] === ":")
+  ) {
     i++;
   }
   if (rawText[i] !== "{") {

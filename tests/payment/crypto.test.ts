@@ -86,6 +86,10 @@ describe("extractSignedJsonNode", () => {
       '{"subject":"a\\"}b","code":"1"}',
     );
   });
+  test("skips a newline (and other JSON whitespace) between the key and the opening brace", () => {
+    const raw = '{"alipay_trade_query_response":\n\r\n  {"code":"10000"},"sign":"x"}';
+    expect(extractSignedJsonNode(raw, "alipay_trade_query_response")).toBe('{"code":"10000"}');
+  });
   test("returns null when the node key is absent", () => {
     expect(extractSignedJsonNode('{"sign":"x"}', "alipay_trade_query_response")).toBeNull();
   });

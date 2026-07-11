@@ -72,6 +72,45 @@ test("parseNotify decrypts, verifies platform signature, returns success", async
   expect(result).toEqual({ orderNo: "CX1", success: true, gatewayTxnId: "4200001" });
 });
 
+test("queryOrder verifies the platform signature on the response and returns the mapped status", async () => {
+  const rawBody = JSON.stringify({ trade_state: "SUCCESS" });
+  const ts = "1700000001",
+    wxNonce = "query-nonce";
+  const signature = rsaSignSha256(`${ts}\n${wxNonce}\n${rawBody}\n`, platformPrivPem);
+  const fakeFetch = async () =>
+    new Response(rawBody, {
+      status: 200,
+      headers: {
+        "Wechatpay-Timestamp": ts,
+        "Wechatpay-Nonce": wxNonce,
+        "Wechatpay-Signature": signature,
+      },
+    });
+  const gw = new WechatGateway(config, fakeFetch as typeof fetch);
+  const result = await gw.queryOrder("CX1");
+  expect(result).toBe("paid");
+});
+
+test("queryOrder returns unknown (fail closed) when the response signature is missing or invalid", async () => {
+  const rawBody = JSON.stringify({ trade_state: "SUCCESS" });
+
+  const unsignedFetch = async () => new Response(rawBody, { status: 200 });
+  const gwUnsigned = new WechatGateway(config, unsignedFetch as typeof fetch);
+  expect(await gwUnsigned.queryOrder("CX1")).toBe("unknown");
+
+  const badSigFetch = async () =>
+    new Response(rawBody, {
+      status: 200,
+      headers: {
+        "Wechatpay-Timestamp": "1700000002",
+        "Wechatpay-Nonce": "bad-nonce",
+        "Wechatpay-Signature": "AAAA",
+      },
+    });
+  const gwBadSig = new WechatGateway(config, badSigFetch as typeof fetch);
+  expect(await gwBadSig.queryOrder("CX1")).toBe("unknown");
+});
+
 test("parseNotify returns null on bad signature", async () => {
   const rawBody = JSON.stringify({
     resource: { ciphertext: "x", nonce: "y", associated_data: "transaction" },

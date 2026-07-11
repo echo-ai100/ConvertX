@@ -132,6 +132,7 @@ const enDefaults: Record<string, string> = {
   "recharge.tooManyPending":
     "You have too many unpaid orders. Please pay or wait for them to expire.",
   "recharge.rateLimited": "You are creating orders too quickly. Please wait a moment.",
+  "recharge.payExpired": "This payment has expired. Please start a new order.",
   "recharge.scanToPay": "Scan with WeChat to pay",
   "recharge.waiting": "Waiting for payment...",
   "recharge.paySuccess": "Payment successful!",

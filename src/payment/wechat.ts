@@ -115,7 +115,20 @@ export class WechatGateway implements PaymentGateway {
         Authorization: authorization,
       },
     });
-    const data = (await response.json()) as { trade_state: string };
+    const timestamp = response.headers.get("wechatpay-timestamp");
+    const nonce = response.headers.get("wechatpay-nonce");
+    const signature = response.headers.get("wechatpay-signature");
+    const rawBody = await response.text();
+    if (!timestamp || !nonce || !signature) {
+      return "unknown";
+    }
+    const signMessage = `${timestamp}\n${nonce}\n${rawBody}\n`;
+    const verified = rsaVerifySha256(signMessage, signature, this.config.platformCertPem);
+    if (!verified) {
+      return "unknown";
+    }
+
+    const data = JSON.parse(rawBody) as { trade_state: string };
     switch (data.trade_state) {
       case "SUCCESS":
         return "paid";

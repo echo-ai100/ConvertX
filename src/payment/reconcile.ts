@@ -45,35 +45,57 @@ export async function reconcilePendingOrders(
       continue;
     }
 
-    const gateway = gatewayFor(row.payment_method);
-    const status = await gateway.queryOrder(row.order_no);
+    try {
+      const gateway = gatewayFor(row.payment_method);
+      const status = await gateway.queryOrder(row.order_no);
 
-    if (status === "paid") {
-      // QueryResult only reports status, not a gateway transaction id (unlike
-      // the notify webhook payload), so there is no real txn id to record
-      // here. Use a clearly-labeled placeholder so rows fulfilled via
-      // reconciliation are distinguishable from ones fulfilled by a genuine
-      // notify callback.
-      const result = fulfillPayment(database, row.order_no, `reconcile:${row.order_no}`);
-      if (result === "granted") {
-        fulfilled++;
+      if (status === "paid") {
+        // QueryResult only reports status, not a gateway transaction id (unlike
+        // the notify webhook payload), so there is no real txn id to record
+        // here. Use a clearly-labeled placeholder so rows fulfilled via
+        // reconciliation are distinguishable from ones fulfilled by a genuine
+        // notify callback.
+        const result = fulfillPayment(database, row.order_no, `reconcile:${row.order_no}`);
+        if (result === "granted") {
+          fulfilled++;
+        }
+        continue;
+      }
+
+      if (status === "closed" || ageMs > EXPIRE_AFTER_MS) {
+        const updateResult = database
+          .query(
+            "UPDATE payments SET payment_status = 'expired' WHERE order_no = ? AND payment_status = 'pending'",
+          )
+          .run(row.order_no);
+        if (updateResult.changes === 1) {
+          expired++;
+        }
+        continue;
+      }
+
+      // "pending" or "unknown" and still within the expiry window: leave it be.
+    } catch (err) {
+      // A single row's gateway lookup (unconfigured gateway, transient API
+      // error, ...) must never abort the whole batch: every other pending
+      // row still needs to be reconciled on this tick, and this same row
+      // needs another chance on the next one.
+      console.error(`reconcile: failed to query order ${row.order_no}`, err);
+      if (ageMs > EXPIRE_AFTER_MS) {
+        // The order is already past the give-up window and we have no way
+        // to ever query it successfully (e.g. gateway permanently
+        // unconfigured) -- expire it so it doesn't get retried forever.
+        const updateResult = database
+          .query(
+            "UPDATE payments SET payment_status = 'expired' WHERE order_no = ? AND payment_status = 'pending'",
+          )
+          .run(row.order_no);
+        if (updateResult.changes === 1) {
+          expired++;
+        }
       }
       continue;
     }
-
-    if (status === "closed" || ageMs > EXPIRE_AFTER_MS) {
-      const updateResult = database
-        .query(
-          "UPDATE payments SET payment_status = 'expired' WHERE order_no = ? AND payment_status = 'pending'",
-        )
-        .run(row.order_no);
-      if (updateResult.changes === 1) {
-        expired++;
-      }
-      continue;
-    }
-
-    // "pending" or "unknown" and still within the expiry window: leave it be.
   }
 
   return { fulfilled, expired };

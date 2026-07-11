@@ -96,7 +96,9 @@ export const recharge = new Elysia()
                   <p class="mb-4 text-red-400" safe>
                     {query.error === "too-many-pending"
                       ? translate("recharge.tooManyPending", userLocale)
-                      : translate("recharge.rateLimited", userLocale)}
+                      : query.error === "expired"
+                        ? translate("recharge.payExpired", userLocale)
+                        : translate("recharge.rateLimited", userLocale)}
                   </p>
                 )}
 
@@ -541,6 +543,10 @@ export const recharge = new Elysia()
                           var statusEl = document.getElementById('pay-wait-status');
                           if (statusEl) statusEl.textContent = successText;
                           location = webroot + '/recharge?success=1';
+                          return;
+                        }
+                        if (data.status === 'expired') {
+                          location = webroot + '/recharge?error=expired';
                           return;
                         }
                         setTimeout(poll, 3000);
