@@ -15,4 +15,10 @@ describe("isSupportedConversion", () => {
     expect(isSupportedConversion("ffmpeg", "-i")).toBe(false);
     expect(isSupportedConversion("ffmpeg", "mp4 -vf foo")).toBe(false);
   });
+  test("rejects prototype-pollution converter names without throwing", () => {
+    expect(isSupportedConversion("__proto__", "mp4")).toBe(false);
+    expect(isSupportedConversion("constructor", "mp4")).toBe(false);
+    expect(isSupportedConversion("toString", "mp4")).toBe(false);
+    expect(isSupportedConversion("hasOwnProperty", "mp4")).toBe(false);
+  });
 });

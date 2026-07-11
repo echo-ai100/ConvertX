@@ -330,7 +330,10 @@ export const getAllTargets = () => {
 };
 
 export function isSupportedConversion(converterName: string, convertTo: string): boolean {
-  return allTargets[converterName]?.includes(convertTo) ?? false;
+  const targets = Object.prototype.hasOwnProperty.call(allTargets, converterName)
+    ? allTargets[converterName]
+    : undefined;
+  return Array.isArray(targets) && targets.includes(convertTo);
 }
 
 const allInputs: Record<string, string[]> = {};
