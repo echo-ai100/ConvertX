@@ -1,0 +1,42 @@
+import { describe, expect, test } from "bun:test";
+import { validateProductionConfig } from "../../src/helpers/validateConfig";
+
+describe("validateProductionConfig", () => {
+  test("non-production always ok", () => {
+    expect(validateProductionConfig({ NODE_ENV: "development" })).toEqual({ ok: true });
+  });
+  test("production requires a strong JWT_SECRET", () => {
+    const r = validateProductionConfig({ NODE_ENV: "production", JWT_SECRET: "" });
+    expect(r.ok).toBe(false);
+    expect((r as { errors: string[] }).errors.join()).toContain("JWT_SECRET");
+  });
+  test("production rejects a too-short JWT_SECRET", () => {
+    const r = validateProductionConfig({ NODE_ENV: "production", JWT_SECRET: "short" });
+    expect(r.ok).toBe(false);
+  });
+  test("production with a strong secret is ok", () => {
+    expect(
+      validateProductionConfig({ NODE_ENV: "production", JWT_SECRET: "a".repeat(32) }),
+    ).toEqual({ ok: true });
+  });
+  test("live payment requires https PUBLIC_URL", () => {
+    const r = validateProductionConfig({
+      NODE_ENV: "production",
+      JWT_SECRET: "a".repeat(32),
+      PAYMENT_PROVIDER: "live",
+      PUBLIC_URL: "http://insecure.example",
+    });
+    expect(r.ok).toBe(false);
+    expect((r as { errors: string[] }).errors.join()).toContain("PUBLIC_URL");
+  });
+  test("live payment with https PUBLIC_URL is ok", () => {
+    expect(
+      validateProductionConfig({
+        NODE_ENV: "production",
+        JWT_SECRET: "a".repeat(32),
+        PAYMENT_PROVIDER: "live",
+        PUBLIC_URL: "https://pay.example.com",
+      }),
+    ).toEqual({ ok: true });
+  });
+});

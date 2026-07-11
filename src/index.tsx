@@ -5,6 +5,7 @@ import { staticPlugin } from "@elysiajs/static";
 import { Elysia } from "elysia";
 import "./helpers/printVersions";
 import db from "./db/db";
+import { assertProductionConfig } from "./helpers/validateConfig";
 import { Jobs } from "./db/types";
 import {
   AUTO_DELETE_EVERY_N_HOURS,
@@ -89,6 +90,8 @@ if (process.env.NODE_ENV !== "production") {
     });
   });
 }
+
+assertProductionConfig();
 
 app.listen({
   port: Number(process.env.PORT) || 3000,
