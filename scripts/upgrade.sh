@@ -7,9 +7,11 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 mkdir -p backups
 echo "==> Backing up database before upgrade"
 if [ -f data/mydb.sqlite ]; then
-  docker compose -f compose.prod.yaml exec -T app sh -c "command -v sqlite3 >/dev/null 2>&1" \
-    && docker compose -f compose.prod.yaml exec -T app sqlite3 /app/data/mydb.sqlite ".backup '/app/data/pre-upgrade-$STAMP.sqlite'" \
-    || cp data/mydb.sqlite "backups/pre-upgrade-$STAMP.sqlite"
+  if docker compose -f compose.prod.yaml exec -T app sh -c "command -v sqlite3 >/dev/null 2>&1"; then
+    docker compose -f compose.prod.yaml exec -T app sqlite3 /app/data/mydb.sqlite ".backup '/app/data/pre-upgrade-$STAMP.sqlite'"
+  else
+    cp data/mydb.sqlite "backups/pre-upgrade-$STAMP.sqlite"
+  fi
   echo "==> Backup done"
 fi
 echo "==> Pulling new image"
