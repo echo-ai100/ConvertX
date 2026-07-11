@@ -6,8 +6,15 @@ import { Elysia } from "elysia";
 import "./helpers/printVersions";
 import db from "./db/db";
 import { Jobs } from "./db/types";
-import { AUTO_DELETE_EVERY_N_HOURS, MAX_FILE_SIZE_MB, WEBROOT } from "./helpers/env";
+import {
+  AUTO_DELETE_EVERY_N_HOURS,
+  MAX_FILE_SIZE_MB,
+  PAYMENT_PROVIDER,
+  WEBROOT,
+} from "./helpers/env";
 import { reconcileStalePendingJobs } from "./helpers/jobs";
+import { getGateway } from "./payment";
+import { reconcilePendingOrders } from "./payment/reconcile";
 import { chooseConverter } from "./pages/chooseConverter";
 import { convert } from "./pages/convert";
 import { deleteFile } from "./pages/deleteFile";
@@ -132,3 +139,19 @@ const clearExpiredCodes = () => {
   setTimeout(clearExpiredCodes, 60 * 60 * 1000);
 };
 clearExpiredCodes();
+
+// Reconcile orders stuck in 'pending' (e.g. a dropped/never-sent gateway
+// notification) every 2 minutes: fulfills ones the gateway confirms as paid,
+// expires ones the gateway reports closed or that have been pending too
+// long. Only runs against a real gateway, so it's disabled unless a live
+// payment provider is configured.
+if (PAYMENT_PROVIDER === "live") {
+  setInterval(
+    () => {
+      reconcilePendingOrders(db, getGateway).catch((e) => {
+        console.error("reconcilePendingOrders failed:", e);
+      });
+    },
+    2 * 60 * 1000,
+  );
+}

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
 import { AlipayGateway } from "../../src/payment/alipay";
 import { buildAlipaySignContent, rsaSignSha256 } from "../../src/payment/crypto";
@@ -57,4 +57,89 @@ test("parseNotify rejects a tampered amount", async () => {
   const body = new URLSearchParams(params).toString();
   const gw = new AlipayGateway(config);
   expect(await gw.parseNotify({}, body)).toBeNull();
+});
+
+// Alipay signs the RAW substring of the alipay_trade_query_response node exactly
+// as it appears in the response body, not a re-serialized copy of the parsed
+// object. These tests build a realistic envelope by hand (rather than via
+// JSON.stringify(parsedObj)) so the raw node text intentionally differs in
+// formatting from what JSON.stringify(JSON.parse(node)) would produce -
+// verification must still succeed.
+describe("queryOrder", () => {
+  function signedEnvelope(node: string, signingKey = appPriv) {
+    const sign = rsaSignSha256(node, signingKey);
+    return `{"alipay_trade_query_response":${node},"sign":"${sign}"}`;
+  }
+
+  test("verifies a genuine response signed over the raw node text and maps TRADE_SUCCESS to paid", async () => {
+    // Extra space after the first colon: a re-serialized JSON.stringify(parsed)
+    // copy would drop this, so this also guards against the old (broken)
+    // re-serialization based verification.
+    const node =
+      '{"code": "10000","msg":"Success","out_trade_no":"CX2","trade_no":"2026999","trade_status":"TRADE_SUCCESS"}';
+    const body = signedEnvelope(node);
+    const fakeFetch = async () => new Response(body, { status: 200 });
+    const gw = new AlipayGateway(config, fakeFetch as typeof fetch);
+    expect(await gw.queryOrder("CX2")).toBe("paid");
+  });
+
+  test("maps TRADE_FINISHED to paid, WAIT_BUYER_PAY to pending, TRADE_CLOSED to closed", async () => {
+    const gw = new AlipayGateway(
+      config,
+      (async () =>
+        new Response(
+          signedEnvelope(
+            '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"1","trade_status":"TRADE_FINISHED"}',
+          ),
+          { status: 200 },
+        )) as typeof fetch,
+    );
+    expect(await gw.queryOrder("CX2")).toBe("paid");
+
+    const gwPending = new AlipayGateway(
+      config,
+      (async () =>
+        new Response(
+          signedEnvelope(
+            '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"1","trade_status":"WAIT_BUYER_PAY"}',
+          ),
+          { status: 200 },
+        )) as typeof fetch,
+    );
+    expect(await gwPending.queryOrder("CX2")).toBe("pending");
+
+    const gwClosed = new AlipayGateway(
+      config,
+      (async () =>
+        new Response(
+          signedEnvelope(
+            '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"1","trade_status":"TRADE_CLOSED"}',
+          ),
+          { status: 200 },
+        )) as typeof fetch,
+    );
+    expect(await gwClosed.queryOrder("CX2")).toBe("closed");
+  });
+
+  test("returns unknown when the response is tampered after signing", async () => {
+    const node =
+      '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"2026999","trade_status":"TRADE_SUCCESS"}';
+    const sign = rsaSignSha256(node, appPriv);
+    const tamperedNode = node.replace("TRADE_SUCCESS", "TRADE_CLOSED");
+    const body = `{"alipay_trade_query_response":${tamperedNode},"sign":"${sign}"}`;
+    const fakeFetch = async () => new Response(body, { status: 200 });
+    const gw = new AlipayGateway(config, fakeFetch as typeof fetch);
+    expect(await gw.queryOrder("CX2")).toBe("unknown");
+  });
+
+  test("returns unknown when signed by a different key", async () => {
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const otherPriv = other.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const node =
+      '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"1","trade_status":"TRADE_SUCCESS"}';
+    const body = signedEnvelope(node, otherPriv);
+    const fakeFetch = async () => new Response(body, { status: 200 });
+    const gw = new AlipayGateway(config, fakeFetch as typeof fetch);
+    expect(await gw.queryOrder("CX2")).toBe("unknown");
+  });
 });

@@ -50,3 +50,52 @@ export function buildAlipaySignContent(params: Record<string, string>): string {
     .map((k) => `${k}=${params[k]}`)
     .join("&");
 }
+
+// 支付宝服务端 API(如 alipay.trade.query)响应验签规则:签名串不是把响应体重新
+// JSON.stringify 得到的副本(键顺序/转义可能与支付宝原文不同,导致验签必然失败),
+// 而是响应体原始文本中 `"<nodeKey>":{...}` 这一段值部分的原样字节,取自左花括号到与之匹配
+// 的右花括号(含)。这里手写一个支持字符串内转义的括号匹配器来提取该原始子串。
+export function extractSignedJsonNode(rawText: string, nodeKey: string): string | null {
+  const marker = `"${nodeKey}"`;
+  const keyIndex = rawText.indexOf(marker);
+  if (keyIndex === -1) {
+    return null;
+  }
+
+  let i = keyIndex + marker.length;
+  while (i < rawText.length && (rawText[i] === " " || rawText[i] === "\t" || rawText[i] === ":")) {
+    i++;
+  }
+  if (rawText[i] !== "{") {
+    return null;
+  }
+
+  const start = i;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (; i < rawText.length; i++) {
+    const ch = rawText[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return rawText.slice(start, i + 1);
+      }
+    }
+  }
+  return null;
+}

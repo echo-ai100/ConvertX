@@ -5,7 +5,12 @@ import type {
   PaymentGateway,
   QueryResult,
 } from "./gateway";
-import { buildAlipaySignContent, rsaSignSha256, rsaVerifySha256 } from "./crypto";
+import {
+  buildAlipaySignContent,
+  extractSignedJsonNode,
+  rsaSignSha256,
+  rsaVerifySha256,
+} from "./crypto";
 
 export type AlipayGatewayConfig = {
   appId: string;
@@ -128,17 +133,26 @@ export class AlipayGateway implements PaymentGateway {
     const response = await this.fetchFn(`${this.gatewayUrl}?${this.toQueryString(signedParams)}`, {
       method: "GET",
     });
-    const data = (await response.json()) as Record<string, unknown>;
+    // 用 text() 保留原始响应字节:验签必须针对 alipay_trade_query_response 节点在
+    // 原文中的原样子串,而不是把解析后的对象重新 JSON.stringify(键顺序/转义可能与
+    // 支付宝原文不同,那样验签永远会失败)。
+    const rawText = await response.text();
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      return "unknown";
+    }
     const result = data["alipay_trade_query_response"] as Record<string, string> | undefined;
     const responseSign = data["sign"] as string | undefined;
     if (!result || !responseSign) {
       return "unknown";
     }
-    const verified = rsaVerifySha256(
-      JSON.stringify(result),
-      responseSign,
-      this.config.alipayPublicKeyPem,
-    );
+    const signedContent = extractSignedJsonNode(rawText, "alipay_trade_query_response");
+    if (!signedContent) {
+      return "unknown";
+    }
+    const verified = rsaVerifySha256(signedContent, responseSign, this.config.alipayPublicKeyPem);
     if (!verified) {
       return "unknown";
     }

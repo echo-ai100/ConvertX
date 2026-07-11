@@ -3,6 +3,7 @@ import { generateKeyPairSync, createCipheriv } from "node:crypto";
 import {
   aesGcmDecrypt,
   buildAlipaySignContent,
+  extractSignedJsonNode,
   rsaSignSha256,
   rsaVerifySha256,
 } from "../../src/payment/crypto";
@@ -61,6 +62,37 @@ describe("buildAlipaySignContent", () => {
     });
     expect(content).toBe(
       "app_id=2021&biz_content={}&method=alipay.trade.page.pay&timestamp=2026-01-01",
+    );
+  });
+});
+
+describe("extractSignedJsonNode", () => {
+  test("extracts the raw substring of a nested node's object value", () => {
+    const raw =
+      '{"alipay_trade_query_response":{"code":"10000","trade_status":"TRADE_SUCCESS"},"sign":"abc"}';
+    expect(extractSignedJsonNode(raw, "alipay_trade_query_response")).toBe(
+      '{"code":"10000","trade_status":"TRADE_SUCCESS"}',
+    );
+  });
+  test("ignores braces inside string values", () => {
+    const raw = '{"alipay_trade_query_response":{"subject":"a{b}c","code":"10000"},"sign":"x"}';
+    expect(extractSignedJsonNode(raw, "alipay_trade_query_response")).toBe(
+      '{"subject":"a{b}c","code":"10000"}',
+    );
+  });
+  test("ignores escaped quotes inside string values", () => {
+    const raw = '{"alipay_trade_query_response":{"subject":"a\\"}b","code":"1"},"sign":"x"}';
+    expect(extractSignedJsonNode(raw, "alipay_trade_query_response")).toBe(
+      '{"subject":"a\\"}b","code":"1"}',
+    );
+  });
+  test("returns null when the node key is absent", () => {
+    expect(extractSignedJsonNode('{"sign":"x"}', "alipay_trade_query_response")).toBeNull();
+  });
+  test("preserves whitespace/formatting exactly as in the raw text", () => {
+    const raw = '{"alipay_trade_query_response": {\n  "code": "10000"\n},"sign":"x"}';
+    expect(extractSignedJsonNode(raw, "alipay_trade_query_response")).toBe(
+      '{\n  "code": "10000"\n}',
     );
   });
 });
