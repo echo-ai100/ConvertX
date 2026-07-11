@@ -329,6 +329,10 @@ export const getAllTargets = () => {
   return allTargets;
 };
 
+export function isSupportedConversion(converterName: string, convertTo: string): boolean {
+  return allTargets[converterName]?.includes(convertTo) ?? false;
+}
+
 const allInputs: Record<string, string[]> = {};
 for (const converterName in properties) {
   const converterProperties = properties[converterName]?.properties;

@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { Elysia, t } from "elysia";
 import sanitize from "sanitize-filename";
 import { outputDir, uploadsDir } from "..";
-import { handleConvert } from "../converters/main";
+import { handleConvert, isSupportedConversion } from "../converters/main";
 import db from "../db/db";
 import { Jobs } from "../db/types";
 import { WEBROOT, BILLING_ENABLED, MAX_CONCURRENT_JOBS_PER_USER } from "../helpers/env";
@@ -56,17 +56,20 @@ export const convert = new Elysia().use(userService).post(
       console.error(`Failed to create the output directory: ${userOutputDir}.`, error);
     }
 
-    const convertTo = normalizeFiletype(body.convert_to.split(",")[0] ?? "");
+    // Validate against the registry BEFORE normalizing: allTargets stores
+    // converter-native format ids (e.g. imagemagick/ffmpeg target "jpg", not
+    // normalizeFiletype's "jpeg"), which is exactly what the choose-converter
+    // UI sends as convert_to. Normalizing first would reject legitimate
+    // UI-originated requests for the handful of ids normalizeFiletype rewrites
+    // (jpg, htm, tex, md). See task-p2-1-report.md for the empirical check.
+    const rawConvertTo = body.convert_to.split(",")[0] ?? "";
     const converterName = body.convert_to.split(",")[1];
 
-    if (
-      !converterName ||
-      convertTo.includes("/") ||
-      convertTo.includes("\\") ||
-      convertTo.includes("..")
-    ) {
+    if (!converterName || !isSupportedConversion(converterName, rawConvertTo)) {
       return redirect(`${WEBROOT}/`, 302);
     }
+
+    const convertTo = normalizeFiletype(rawConvertTo);
 
     const fileNames = JSON.parse(body.file_names) as string[];
 
