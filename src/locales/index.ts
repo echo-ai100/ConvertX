@@ -129,12 +129,17 @@ const enDefaults: Record<string, string> = {
   "recharge.paymentHistory": "Payment History",
   "recharge.paymentPending": "Payment Pending",
   "recharge.backToRecharge": "Back to Recharge",
-  "recharge.tooManyPending": "You have too many unpaid orders. Please pay or wait for them to expire.",
+  "recharge.tooManyPending":
+    "You have too many unpaid orders. Please pay or wait for them to expire.",
   "recharge.rateLimited": "You are creating orders too quickly. Please wait a moment.",
+  "recharge.scanToPay": "Scan with WeChat to pay",
+  "recharge.waiting": "Waiting for payment...",
+  "recharge.paySuccess": "Payment successful!",
   "limits.fileTooLarge": "File {name} exceeds the {max} MB size limit.",
   "limits.tooManyFiles": "A job can contain at most {max} files.",
   "limits.diskFull": "Server storage is temporarily full. Please try again later.",
-  "limits.tooManyJobs": "You already have {max} conversions in progress. Please wait for them to finish.",
+  "limits.tooManyJobs":
+    "You already have {max} conversions in progress. Please wait for them to finish.",
 };
 
 export function t(key: string, locale: string, vars?: Record<string, string | number>): string {

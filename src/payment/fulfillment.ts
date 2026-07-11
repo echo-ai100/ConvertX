@@ -44,9 +44,12 @@ export function fulfillPayment(
       return "already";
     }
 
-    database
+    const creditsUpdate = database
       .query("UPDATE users SET credits = credits + ? WHERE id = ?")
       .run(payment.credits_granted, payment.user_id);
+    if (creditsUpdate.changes !== 1) {
+      throw new Error(`fulfillPayment: user ${payment.user_id} not found while granting credits`);
+    }
     database
       .query(
         "INSERT INTO credit_transactions (user_id, amount, type, reference_id, description, date_created) VALUES (?, ?, ?, ?, ?, ?)",

@@ -47,6 +47,9 @@ export class Payment {
   payment_status!: string;
   transaction_id!: string | null;
   date_created!: string;
+  order_no!: string | null;
+  paid_at!: string | null;
+  gateway_txn_id!: string | null;
 }
 
 export class EmailVerificationCode {

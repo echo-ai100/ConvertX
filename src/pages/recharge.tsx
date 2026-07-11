@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import QRCode from "qrcode";
 import { BaseHtml } from "../components/base";
 import { Header } from "../components/header";
 import db from "../db/db";
@@ -24,6 +25,32 @@ import {
   isPaymentMethod,
   RECHARGE_PACKAGES,
 } from "../helpers/recharge";
+import { generateOrderNo } from "../payment/orderNo";
+import { getGateway } from "../payment";
+
+// In-memory cache of WeChat native-pay QR code URLs, keyed by order_no.
+// Not persisted (no payments.code_url column) and not durable across
+// restarts/multiple instances by design (see task brief); entries expire
+// after QR_TTL_MS, checked lazily on read rather than via setTimeout so
+// correctness doesn't depend on the timer firing.
+const QR_TTL_MS = 10 * 60 * 1000;
+const qrCodeCache = new Map<string, { codeUrl: string; expiresAt: number }>();
+
+function storeQrCode(orderNo: string, codeUrl: string): void {
+  qrCodeCache.set(orderNo, { codeUrl, expiresAt: Date.now() + QR_TTL_MS });
+}
+
+function readQrCode(orderNo: string): string | null {
+  const entry = qrCodeCache.get(orderNo);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() > entry.expiresAt) {
+    qrCodeCache.delete(orderNo);
+    return null;
+  }
+  return entry.codeUrl;
+}
 
 export const recharge = new Elysia()
   .use(userService)
@@ -94,7 +121,11 @@ export const recharge = new Elysia()
                 <section class="mb-8">
                   <h2 class="mb-3 text-lg">{translate("recharge.selectMethod", userLocale)}</h2>
                   <div class="flex gap-4">
-                    <form method="post" action={`${WEBROOT}/recharge/pay`} class="recharge-method-form">
+                    <form
+                      method="post"
+                      action={`${WEBROOT}/recharge/pay`}
+                      class="recharge-method-form"
+                    >
                       <input type="hidden" name="package_id" class="method-package-id" value="" />
                       <input type="hidden" name="payment_method" value="alipay" />
                       <button
@@ -108,7 +139,11 @@ export const recharge = new Elysia()
                         支付宝
                       </button>
                     </form>
-                    <form method="post" action={`${WEBROOT}/recharge/pay`} class="recharge-method-form">
+                    <form
+                      method="post"
+                      action={`${WEBROOT}/recharge/pay`}
+                      class="recharge-method-form"
+                    >
                       <input type="hidden" name="package_id" class="method-package-id" value="" />
                       <input type="hidden" name="payment_method" value="wechat" />
                       <button
@@ -213,6 +248,51 @@ export const recharge = new Elysia()
 
       if (!rechargeOrderLimiter.tryConsume(String(user.id))) {
         return redirect(`${WEBROOT}/recharge?error=rate-limited`, 302);
+      }
+
+      if (PAYMENT_PROVIDER === "live") {
+        const orderNo = generateOrderNo();
+        db.query(
+          "INSERT INTO payments (user_id, amount_rmb, credits_granted, payment_method, payment_status, transaction_id, date_created, order_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ).run(
+          user.id,
+          pkg.amountRmb,
+          pkg.credits,
+          body.payment_method,
+          "pending",
+          null,
+          new Date().toISOString(),
+          orderNo,
+        );
+
+        const payment = db
+          .query("SELECT * FROM payments WHERE order_no = ?")
+          .as(Payment)
+          .get(orderNo);
+
+        if (!payment) {
+          return redirect(`${WEBROOT}/recharge?error=failed`, 302);
+        }
+
+        try {
+          const gateway = getGateway(body.payment_method);
+          const orderResult = await gateway.createOrder({
+            orderNo,
+            amountRmb: pkg.amountRmb,
+            credits: pkg.credits,
+            subject: `ConvertX ${pkg.credits} credits`,
+          });
+
+          if (orderResult.kind === "qr") {
+            storeQrCode(orderNo, orderResult.codeUrl);
+            return redirect(`${WEBROOT}/recharge/pay-wait/${payment.id}`, 302);
+          }
+
+          return redirect(orderResult.url, 302);
+        } catch (error) {
+          console.error("Failed to create live payment order", error);
+          return redirect(`${WEBROOT}/recharge?error=payment-config`, 302);
+        }
       }
 
       db.query(
@@ -390,6 +470,113 @@ export const recharge = new Elysia()
       }
 
       return redirect(`${WEBROOT}/recharge?payment=completed`, 302);
+    },
+    { auth: true },
+  )
+  .get(
+    "/recharge/pay-wait/:paymentId",
+    async ({ user, params, redirect, headers, cookie: { locale } }) => {
+      const userLocale = detectLocale(headers["accept-language"], locale?.value);
+      if (!user) {
+        return redirect(`${WEBROOT}/login`, 302);
+      }
+
+      const payment = db
+        .query("SELECT * FROM payments WHERE id = ? AND user_id = ?")
+        .as(Payment)
+        .get(params.paymentId, user.id);
+      if (!payment || !payment.order_no) {
+        return redirect(`${WEBROOT}/recharge?error=payment-not-found`, 302);
+      }
+
+      const codeUrl = readQrCode(payment.order_no);
+      if (!codeUrl) {
+        return redirect(`${WEBROOT}/recharge?error=payment-not-found`, 302);
+      }
+
+      let qrMarkup: string;
+      try {
+        qrMarkup = await QRCode.toString(codeUrl, { type: "svg" });
+      } catch (error) {
+        console.error("Failed to render QR code as SVG, falling back to PNG data URL", error);
+        const dataUrl = await QRCode.toDataURL(codeUrl);
+        qrMarkup = `<img src="${dataUrl}" alt="QR code" />`;
+      }
+
+      return (
+        <BaseHtml webroot={WEBROOT} title="ConvertX | Scan to Pay" locale={userLocale}>
+          <>
+            <Header
+              webroot={WEBROOT}
+              accountRegistration={ACCOUNT_REGISTRATION}
+              allowUnauthenticated={ALLOW_UNAUTHENTICATED}
+              hideHistory={HIDE_HISTORY}
+              loggedIn
+              locale={userLocale}
+              userRole={getUserRole(user.id)}
+            />
+            <main class="w-full flex-1 px-2 sm:px-4">
+              <article class="article flex flex-col items-center text-center">
+                <h1 class="mb-4 text-xl">{translate("recharge.scanToPay", userLocale)}</h1>
+                <p class="mb-4">
+                  {payment.amount_rmb}元 = {payment.credits_granted}积分
+                </p>
+                <div class="mb-4 w-64 max-w-full [&>img]:w-full [&>svg]:w-full">{qrMarkup}</div>
+                <p id="pay-wait-status" class="mb-4 text-neutral-400">
+                  {translate("recharge.waiting", userLocale)}
+                </p>
+              </article>
+            </main>
+            <script>
+              {`
+                (function () {
+                  var paymentId = ${JSON.stringify(payment.id)};
+                  var webroot = ${JSON.stringify(WEBROOT)};
+                  var successText = ${JSON.stringify(translate("recharge.paySuccess", userLocale))};
+                  function poll() {
+                    fetch(webroot + '/recharge/status/' + paymentId)
+                      .then(function (res) { return res.json(); })
+                      .then(function (data) {
+                        if (data.status === 'completed') {
+                          var statusEl = document.getElementById('pay-wait-status');
+                          if (statusEl) statusEl.textContent = successText;
+                          location = webroot + '/recharge?success=1';
+                          return;
+                        }
+                        setTimeout(poll, 3000);
+                      })
+                      .catch(function () {
+                        setTimeout(poll, 3000);
+                      });
+                  }
+                  setTimeout(poll, 3000);
+                })();
+              `}
+            </script>
+          </>
+        </BaseHtml>
+      );
+    },
+    { auth: true },
+  )
+  .get(
+    "/recharge/status/:paymentId",
+    async ({ user, params, set }) => {
+      if (!user) {
+        set.status = 401;
+        return { status: "unknown" };
+      }
+
+      const payment = db
+        .query("SELECT payment_status FROM payments WHERE id = ? AND user_id = ?")
+        .get(params.paymentId, user.id) as { payment_status: string } | null;
+
+      if (!payment) {
+        set.status = 404;
+        return { status: "unknown" };
+      }
+
+      return { status: payment.payment_status };
     },
     { auth: true },
   );

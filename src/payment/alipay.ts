@@ -33,16 +33,23 @@ export class AlipayGateway implements PaymentGateway {
     return this.config.gatewayUrl ?? DEFAULT_GATEWAY_URL;
   }
 
+  // 支付宝要求 timestamp 为中国标准时间(UTC+8),与服务器本地时区无关,
+  // 因此手动加 8 小时偏移后再取 UTC 字段格式化,避免服务器 TZ 非 UTC+8 时出错。
   private buildPublicParams(
     method: string,
     bizContent: Record<string, unknown>,
   ): Record<string, string> {
+    const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const timestamp =
+      `${cst.getUTCFullYear()}-${pad(cst.getUTCMonth() + 1)}-${pad(cst.getUTCDate())} ` +
+      `${pad(cst.getUTCHours())}:${pad(cst.getUTCMinutes())}:${pad(cst.getUTCSeconds())}`;
     return {
       app_id: this.config.appId,
       method,
       charset: "utf-8",
       sign_type: "RSA2",
-      timestamp: new Date().toISOString().slice(0, 19).replace("T", " "),
+      timestamp,
       version: "1.0",
       notify_url: this.config.notifyUrl,
       biz_content: JSON.stringify(bizContent),

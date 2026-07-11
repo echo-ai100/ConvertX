@@ -24,6 +24,7 @@ import { locale } from "./pages/locale";
 import { emailVerification } from "./pages/emailVerification";
 import { credits } from "./pages/credits";
 import { recharge } from "./pages/recharge";
+import { paymentNotify } from "./pages/paymentNotify";
 import { checkIn } from "./pages/checkIn";
 import { referral } from "./pages/referral";
 import { admin } from "./pages/admin";
@@ -63,6 +64,7 @@ const app = new Elysia({
   .use(emailVerification)
   .use(credits)
   .use(recharge)
+  .use(paymentNotify)
   .use(checkIn)
   .use(referral)
   .use(admin)
