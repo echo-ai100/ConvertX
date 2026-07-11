@@ -1,0 +1,55 @@
+import { describe, expect, test } from "bun:test";
+import { generateKeyPairSync, createCipheriv, randomBytes } from "node:crypto";
+import {
+  aesGcmDecrypt,
+  buildAlipaySignContent,
+  rsaSignSha256,
+  rsaVerifySha256,
+} from "../../src/payment/crypto";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const privPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+const pubPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+
+describe("rsa sign/verify", () => {
+  test("verify accepts a genuine signature", () => {
+    const sig = rsaSignSha256("hello", privPem);
+    expect(rsaVerifySha256("hello", sig, pubPem)).toBe(true);
+  });
+  test("verify rejects a tampered message", () => {
+    const sig = rsaSignSha256("hello", privPem);
+    expect(rsaVerifySha256("hello-evil", sig, pubPem)).toBe(false);
+  });
+  test("verify rejects garbage signature without throwing", () => {
+    expect(rsaVerifySha256("hello", "not-base64!!", pubPem)).toBe(false);
+  });
+});
+
+describe("aesGcmDecrypt (WeChat APIv3 callback)", () => {
+  test("decrypts what the gateway would encrypt", () => {
+    const key = "12345678901234567890123456789012"; // 32 bytes utf8
+    const nonce = "abcdefghijkl"; // 12 bytes
+    const aad = "transaction";
+    const plaintext = '{"out_trade_no":"CX1"}';
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(key), Buffer.from(nonce));
+    cipher.setAAD(Buffer.from(aad));
+    let enc = cipher.update(plaintext, "utf8");
+    enc = Buffer.concat([enc, cipher.final()]);
+    const combined = Buffer.concat([enc, cipher.getAuthTag()]).toString("base64");
+    expect(aesGcmDecrypt(key, nonce, aad, combined)).toBe(plaintext);
+  });
+});
+
+describe("buildAlipaySignContent", () => {
+  test("sorts keys, skips empty and sign fields", () => {
+    const content = buildAlipaySignContent({
+      app_id: "2021",
+      biz_content: "{}",
+      sign: "xxx",
+      sign_type: "RSA2",
+      charset: "",
+      method: "alipay.trade.page.pay",
+    });
+    expect(content).toBe("app_id=2021&biz_content={}&method=alipay.trade.page.pay");
+  });
+});
