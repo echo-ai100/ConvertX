@@ -3,6 +3,7 @@ import {
   ALIPAY_PRIVATE_KEY,
   ALIPAY_PUBLIC_KEY,
   PUBLIC_URL,
+  WEBROOT,
   WECHAT_API_V3_KEY,
   WECHAT_APP_ID,
   WECHAT_CERT_SERIAL,
@@ -27,8 +28,8 @@ function requireConfig(value: string, name: string): string {
  * redirect the user to a config-error page instead of crashing.
  */
 export function getGateway(method: PaymentMethod): PaymentGateway {
-  const notifyUrl = `${PUBLIC_URL}/recharge/notify/${method}`;
-  const returnUrl = `${PUBLIC_URL}/recharge`;
+  const notifyUrl = `${PUBLIC_URL}${WEBROOT}/recharge/notify/${method}`;
+  const returnUrl = `${PUBLIC_URL}${WEBROOT}/recharge`;
 
   if (method === "wechat") {
     return new WechatGateway({
