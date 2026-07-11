@@ -29,9 +29,13 @@ COPY --from=prerelease /app/public/ /app/public/
 COPY --from=prerelease /app/dist /app/dist
 
 # COPY . .
-RUN mkdir data
-
 COPY docker/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
+
+RUN useradd --system --create-home --uid 1000 convertx \
+  && mkdir -p /app/data \
+  && chown -R convertx:convertx /app
+
+USER convertx
 
 EXPOSE 3000/tcp
 # used for calibre
