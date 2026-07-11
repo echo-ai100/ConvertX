@@ -84,7 +84,7 @@ Then visit `http://localhost:3000` in your browser and create your account. Don'
 If you get unable to open database file run `chown -R $USER:$USER path` on the path you choose.
 
 > [!NOTE]
-> Since v0.18 the container runs as uid 1000 instead of root. If you upgrade an existing deployment and hit database permission errors, run `chown -R 1000:1000 ./data` once on the host.
+> Since v0.18 the container runs as uid 1000 instead of root. If you upgrade an existing deployment and hit database permission errors, run `chown -R 1000:1000 ./data` once on the host. On a fresh deployment, create `./data` owned by uid 1000 before first start (`mkdir -p data && chown 1000:1000 data`).
 
 ### Environment variables
 

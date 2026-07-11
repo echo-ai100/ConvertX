@@ -31,7 +31,7 @@ COPY --from=prerelease /app/dist /app/dist
 # COPY . .
 COPY docker/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 
-RUN useradd --system --create-home --uid 1000 convertx \
+RUN useradd --create-home --uid 1000 convertx \
   && mkdir -p /app/data \
   && chown -R convertx:convertx /app
 
