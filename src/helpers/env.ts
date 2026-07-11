@@ -64,3 +64,14 @@ export const CONVERSION_TIMEOUT_MINUTES = parsePositiveNumber(
   process.env.CONVERSION_TIMEOUT_MINUTES,
   10,
 );
+
+export const PUBLIC_URL = process.env.PUBLIC_URL ?? "";
+export const WECHAT_APP_ID = process.env.WECHAT_APP_ID ?? "";
+export const WECHAT_MCH_ID = process.env.WECHAT_MCH_ID ?? "";
+export const WECHAT_API_V3_KEY = process.env.WECHAT_API_V3_KEY ?? "";
+export const WECHAT_CERT_SERIAL = process.env.WECHAT_CERT_SERIAL ?? "";
+export const WECHAT_PRIVATE_KEY = process.env.WECHAT_PRIVATE_KEY ?? "";
+export const WECHAT_PLATFORM_CERT = process.env.WECHAT_PLATFORM_CERT ?? "";
+export const ALIPAY_APP_ID = process.env.ALIPAY_APP_ID ?? "";
+export const ALIPAY_PRIVATE_KEY = process.env.ALIPAY_PRIVATE_KEY ?? "";
+export const ALIPAY_PUBLIC_KEY = process.env.ALIPAY_PUBLIC_KEY ?? "";
