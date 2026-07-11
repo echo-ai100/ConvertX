@@ -31,6 +31,8 @@ COPY --from=prerelease /app/dist /app/dist
 # COPY . .
 RUN mkdir data
 
+COPY docker/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
+
 EXPOSE 3000/tcp
 # used for calibre
 ENV QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox"
