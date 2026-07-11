@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { resolve } from "node:path";
 import { html } from "@elysiajs/html";
 import { staticPlugin } from "@elysiajs/static";
 import { Elysia } from "elysia";
@@ -27,8 +28,8 @@ import { checkIn } from "./pages/checkIn";
 import { referral } from "./pages/referral";
 import { admin } from "./pages/admin";
 
-export const uploadsDir = "./data/uploads/";
-export const outputDir = "./data/output/";
+export const uploadsDir = `${resolve("./data/uploads")}/`;
+export const outputDir = `${resolve("./data/output")}/`;
 
 // Fix for Elysia issue with Bun, (see https://github.com/oven-sh/bun/issues/12161)
 process.getBuiltinModule = require;
