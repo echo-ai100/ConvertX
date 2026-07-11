@@ -86,6 +86,10 @@ If you get unable to open database file run `chown -R $USER:$USER path` on the p
 > [!NOTE]
 > Since v0.18 the container runs as uid 1000 instead of root. If you upgrade an existing deployment and hit database permission errors, run `chown -R 1000:1000 ./data` once on the host. On a fresh deployment, create `./data` owned by uid 1000 before first start (`mkdir -p data && chown 1000:1000 data`).
 
+### Production deployment
+
+The `docker-compose.yml` above is meant for local/dev use. For a production setup with automatic HTTPS (Caddy + Let's Encrypt), daily database backups, health checks, and billing/payment support, use `compose.prod.yaml` and follow **[docs/deploy.md](docs/deploy.md)**.
+
 ### Environment variables
 
 All are optional, JWT_SECRET is recommended to be set.
