@@ -10,10 +10,12 @@ while true; do
   STAMP="$(date +%Y%m%d-%H%M%S)"
   OUT="$BACKUP_DIR/convertx-$STAMP.sqlite"
   if [ -f "$DB_PATH" ]; then
-    sqlite3 "$DB_PATH" ".backup '$OUT'"
-    gzip "$OUT"
-    echo "[backup] wrote $OUT.gz"
-    find "$BACKUP_DIR" -name 'convertx-*.sqlite.gz' -mtime +"$RETENTION_DAYS" -delete
+    if sqlite3 "$DB_PATH" ".backup '$OUT'" && gzip "$OUT"; then
+      echo "[backup] wrote $OUT.gz"
+      find "$BACKUP_DIR" -name 'convertx-*.sqlite.gz' -mtime +"$RETENTION_DAYS" -delete
+    else
+      echo "[backup] FAILED at $STAMP" >&2
+    fi
   else
     echo "[backup] db not found at $DB_PATH, skipping"
   fi

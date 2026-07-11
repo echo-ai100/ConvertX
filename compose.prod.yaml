@@ -34,11 +34,13 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      - DOMAIN=${DOMAIN}
+      - DOMAIN=${DOMAIN:?DOMAIN must be set in .env.production}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:
@@ -55,6 +57,8 @@ services:
       - ./backups:/backups
       - ./scripts/backup.sh:/backup.sh:ro
     entrypoint: ["/bin/sh", "-c", "apk add --no-cache sqlite >/dev/null && exec /bin/sh /backup.sh"]
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:

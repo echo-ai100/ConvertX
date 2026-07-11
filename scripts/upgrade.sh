@@ -7,17 +7,20 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 mkdir -p backups
 echo "==> Backing up database before upgrade"
 if [ -f data/mydb.sqlite ]; then
-  if docker compose -f compose.prod.yaml exec -T app sh -c "command -v sqlite3 >/dev/null 2>&1"; then
-    docker compose -f compose.prod.yaml exec -T app sqlite3 /app/data/mydb.sqlite ".backup '/app/data/pre-upgrade-$STAMP.sqlite'"
+  # Use the 'backup' sidecar (it has sqlite3 and a writable /backups) so we get a
+  # crash-consistent .backup snapshot instead of a hot `cp` that can miss the -wal file.
+  if docker compose --env-file .env.production -f compose.prod.yaml exec -T backup \
+      sqlite3 /data/mydb.sqlite ".backup '/backups/pre-upgrade-$STAMP.sqlite'"; then
+    gzip "backups/pre-upgrade-$STAMP.sqlite"
+    echo "==> Backup done: backups/pre-upgrade-$STAMP.sqlite.gz"
   else
-    cp data/mydb.sqlite "backups/pre-upgrade-$STAMP.sqlite"
+    echo "WARNING: pre-upgrade backup via the 'backup' service failed (is it running? try 'docker compose --env-file .env.production -f compose.prod.yaml up -d backup'). Continuing upgrade WITHOUT a fresh pre-upgrade backup; the most recent daily backup in ./backups is your fallback." >&2
   fi
-  echo "==> Backup done"
 fi
 echo "==> Pulling new image"
-docker compose -f compose.prod.yaml pull app
+docker compose --env-file .env.production -f compose.prod.yaml pull app
 echo "==> Recreating app"
-docker compose -f compose.prod.yaml up -d app
+docker compose --env-file .env.production -f compose.prod.yaml up -d app
 sleep 10
-docker compose -f compose.prod.yaml ps
+docker compose --env-file .env.production -f compose.prod.yaml ps
 echo "==> Upgrade complete"

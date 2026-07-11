@@ -58,7 +58,7 @@
 
 5. 部署完成后,用浏览器访问 `https://<DOMAIN>`,创建第一个账号(即管理员账号)。**不要让首个账号长期留空**,否则任何人都能注册出第一个账号。
 
-> 提示:`.env.production` 里包含 `JWT_SECRET`、支付相关密钥等敏感信息,务必确认它不会被提交进版本库(检查 `git status` / `git check-ignore .env.production`,当前仓库的 `.gitignore` 只忽略了 `.env.production.local`,并未忽略 `.env.production` 本身,部署前请自行确认该文件不在 git 跟踪范围内,或改用服务器本地路径而非仓库内路径存放)。
+> 提示:`.env.production` 里包含 `JWT_SECRET`、支付相关密钥等敏感信息,务必确认它不会被提交进版本库。当前仓库的 `.gitignore` 已经忽略了 `.env.production`(运行 `git check-ignore .env.production` 应输出该路径,确认生效),但仍建议部署前用 `git status` 自查一遍,避免因手动 `git add -f` 等操作意外把真实密钥提交进版本库。
 
 ## 3. 镜像分发
 
@@ -128,6 +128,8 @@ APP_IMAGE=ghcr.io/c4illin/convertx:latest
 ```
 
 Caddy 会在容器首次启动、且该域名的 80/443 端口可被公网访问时,自动向 Let's Encrypt 申请证书并持续自动续期,证书数据持久化在 `caddy_data` 这个具名 volume 里,重启/升级不会丢失证书。**不需要手动跑 certbot 或任何额外的签证流程**。
+
+> **注意 `request_body max_size` 与 `MAX_FILE_SIZE_MB` 的耦合**:上面 Caddyfile 里的 `max_size 110MB` 是写死的固定值,而应用侧的 `MAX_FILE_SIZE_MB`(见 `.env.production.example`)是可调的。如果调大了 `MAX_FILE_SIZE_MB`,必须同步调大这里的 `max_size`(建议 `MAX_FILE_SIZE_MB + 10MB` 左右,预留请求头等开销),否则超过 110MB 的上传会先被 Caddy 用 413 拒绝,请求根本到不了应用,应用侧的限额形同虚设。
 
 排障思路:
 

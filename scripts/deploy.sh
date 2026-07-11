@@ -13,11 +13,11 @@ if grep -q 'JWT_SECRET=$\|JWT_SECRET=changeme\|JWT_SECRET=aLongAndSecret\|JWT_SE
 fi
 
 echo "==> Pulling images"
-docker compose -f compose.prod.yaml pull
+docker compose --env-file .env.production -f compose.prod.yaml pull
 echo "==> Starting stack"
-docker compose -f compose.prod.yaml up -d
+docker compose --env-file .env.production -f compose.prod.yaml up -d
 echo "==> Waiting for health"
 sleep 10
-docker compose -f compose.prod.yaml ps
-docker compose -f compose.prod.yaml exec -T app bun -e "fetch('http://localhost:3000/healthcheck').then(r=>r.json()).then(j=>console.log('health:',j.status)).catch(e=>{console.error(e);process.exit(1)})"
+docker compose --env-file .env.production -f compose.prod.yaml ps
+docker compose --env-file .env.production -f compose.prod.yaml exec -T app bun -e "fetch('http://localhost:3000/healthcheck').then(r=>r.json()).then(j=>console.log('health:',j.status)).catch(e=>{console.error(e);process.exit(1)})"
 echo "==> Deploy complete"
