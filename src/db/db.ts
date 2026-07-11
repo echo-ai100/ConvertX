@@ -98,6 +98,18 @@ if (dbVersion === 2) {
   dbVersion = 3;
 }
 
+if (dbVersion === 3) {
+  db.exec(`
+    ALTER TABLE payments ADD COLUMN order_no TEXT DEFAULT NULL;
+    ALTER TABLE payments ADD COLUMN paid_at TEXT DEFAULT NULL;
+    ALTER TABLE payments ADD COLUMN gateway_txn_id TEXT DEFAULT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_order_no ON payments(order_no) WHERE order_no IS NOT NULL;
+    PRAGMA user_version = 4;
+  `);
+  console.log("Updated database to version 4.");
+  dbVersion = 4;
+}
+
 // enable WAL mode
 db.exec("PRAGMA journal_mode = WAL;");
 
