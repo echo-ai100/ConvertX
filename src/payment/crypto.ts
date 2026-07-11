@@ -32,7 +32,11 @@ export function aesGcmDecrypt(
   const data = Buffer.from(ciphertextB64, "base64");
   const authTag = data.subarray(data.length - 16);
   const body = data.subarray(0, data.length - 16);
-  const decipher = createDecipheriv("aes-256-gcm", Buffer.from(keyUtf8, "utf8"), Buffer.from(nonce, "utf8"));
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    Buffer.from(keyUtf8, "utf8"),
+    Buffer.from(nonce, "utf8"),
+  );
   decipher.setAAD(Buffer.from(associatedData, "utf8"));
   decipher.setAuthTag(authTag);
   return decipher.update(body) + decipher.final("utf8");

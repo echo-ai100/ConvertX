@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSync, createCipheriv, randomBytes } from "node:crypto";
+import { generateKeyPairSync, createCipheriv } from "node:crypto";
 import {
   aesGcmDecrypt,
   buildAlipaySignContent,
@@ -51,5 +51,16 @@ describe("buildAlipaySignContent", () => {
       method: "alipay.trade.page.pay",
     });
     expect(content).toBe("app_id=2021&biz_content={}&method=alipay.trade.page.pay");
+  });
+  test("sorts out-of-order keys ascending", () => {
+    const content = buildAlipaySignContent({
+      timestamp: "2026-01-01",
+      app_id: "2021",
+      method: "alipay.trade.page.pay",
+      biz_content: "{}",
+    });
+    expect(content).toBe(
+      "app_id=2021&biz_content={}&method=alipay.trade.page.pay&timestamp=2026-01-01",
+    );
   });
 });
