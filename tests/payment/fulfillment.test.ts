@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { fulfillPayment } from "../../src/payment/fulfillment";
 
@@ -20,7 +20,7 @@ function makeDb() {
 
 test("first fulfillment grants credits and completes the order", () => {
   const db = makeDb();
-  expect(fulfillPayment(db, "CX1", "TXN9", () => "2026-01-02")).toBe("granted");
+  expect(fulfillPayment(db, "CX1", "TXN9", 5, () => "2026-01-02")).toBe("granted");
   expect(
     (db.query("SELECT credits FROM users WHERE id=1").get() as { credits: number }).credits,
   ).toBe(50);
@@ -45,4 +45,72 @@ test("duplicate notification does not double-grant", () => {
 
 test("unknown order returns not_found", () => {
   expect(fulfillPayment(makeDb(), "NOPE", "T")).toBe("not_found");
+});
+
+// Fix 2a: reconcile.ts expires orders that have been pending for >2h so they
+// stop being polled, but a valid signed success notify can still arrive
+// after that (the customer actually paid). Before the fix, fulfillPayment's
+// idempotency UPDATE only matched payment_status='pending', so this late
+// notify would hit "already", ACK the gateway, and silently strand the
+// customer's payment with no credits granted.
+describe("recovering a payment that completes after local expiry", () => {
+  test("an 'expired' order is still granted by a later valid fulfillment", () => {
+    const db = makeDb();
+    db.query("UPDATE payments SET payment_status = 'expired' WHERE order_no = 'CX1'").run();
+
+    expect(fulfillPayment(db, "CX1", "TXN9", 5, () => "2026-01-02")).toBe("granted");
+
+    expect(
+      (db.query("SELECT credits FROM users WHERE id=1").get() as { credits: number }).credits,
+    ).toBe(50);
+    const p = db.query("SELECT payment_status FROM payments WHERE order_no='CX1'").get() as {
+      payment_status: string;
+    };
+    expect(p.payment_status).toBe("completed");
+    expect((db.query("SELECT COUNT(*) c FROM credit_transactions").get() as { c: number }).c).toBe(
+      1,
+    );
+  });
+
+  test("a 'completed' order is not granted again (idempotent even across the wider status match)", () => {
+    const db = makeDb();
+    db.query("UPDATE payments SET payment_status = 'completed' WHERE order_no = 'CX1'").run();
+
+    expect(fulfillPayment(db, "CX1", "TXN9", 5)).toBe("already");
+    expect(
+      (db.query("SELECT credits FROM users WHERE id=1").get() as { credits: number }).credits,
+    ).toBe(0);
+  });
+});
+
+// Fix 5: bind the gateway-reported notify amount to the order so a
+// validly-signed notify for the wrong amount cannot grant credits.
+describe("amount binding", () => {
+  test("a matching reported amount grants credits as usual", () => {
+    const db = makeDb();
+    expect(fulfillPayment(db, "CX1", "TXN9", 5)).toBe("granted");
+    expect(
+      (db.query("SELECT credits FROM users WHERE id=1").get() as { credits: number }).credits,
+    ).toBe(50);
+  });
+
+  test("a mismatched reported amount does not grant credits and leaves the order untouched", () => {
+    const db = makeDb();
+    expect(fulfillPayment(db, "CX1", "TXN9", 1)).toBe("amount_mismatch");
+    expect(
+      (db.query("SELECT credits FROM users WHERE id=1").get() as { credits: number }).credits,
+    ).toBe(0);
+    const p = db.query("SELECT payment_status FROM payments WHERE order_no='CX1'").get() as {
+      payment_status: string;
+    };
+    expect(p.payment_status).toBe("pending");
+    expect((db.query("SELECT COUNT(*) c FROM credit_transactions").get() as { c: number }).c).toBe(
+      0,
+    );
+  });
+
+  test("omitting the reported amount (e.g. reconcile's queryOrder path) skips the check", () => {
+    const db = makeDb();
+    expect(fulfillPayment(db, "CX1", "TXN9")).toBe("granted");
+  });
 });

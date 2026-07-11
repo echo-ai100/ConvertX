@@ -43,11 +43,17 @@ const realWechatGateway = new WechatGateway(
   (async () => new Response("")) as typeof fetch,
 );
 
-function buildWechatNotifyBody(orderNo: string, transactionId: string, tradeState: string) {
+function buildWechatNotifyBody(
+  orderNo: string,
+  transactionId: string,
+  tradeState: string,
+  totalFen = 500,
+) {
   const plaintext = JSON.stringify({
     out_trade_no: orderNo,
     trade_state: tradeState,
     transaction_id: transactionId,
+    amount: { total: totalFen },
   });
   const nonce = "abcdefghijkl";
   const cipher = createCipheriv("aes-256-gcm", Buffer.from(apiV3Key), Buffer.from(nonce));
@@ -205,15 +211,39 @@ describe("POST /recharge/notify/wechat", () => {
     expect((await second.json()).code).toBe("SUCCESS");
     expect(creditsFor(testDb)).toBe(50); // unchanged, not 100
   });
+
+  // Fix 5: a genuinely-signed notify for the wrong amount must not grant
+  // credits. The route still ACKs (SUCCESS) so the gateway doesn't retry,
+  // but the order is left unfulfilled for manual review.
+  test("genuinely-signed notify with a mismatched amount ACKs but does not grant credits", async () => {
+    const rawBody = buildWechatNotifyBody("CX1", "4200001", "SUCCESS", 100); // CX1 expects 500 fen
+    const res = await app.handle(
+      new Request("http://localhost/recharge/notify/wechat", {
+        method: "POST",
+        headers: signedWechatHeaders(rawBody),
+        body: rawBody,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).code).toBe("SUCCESS");
+    expect(statusFor(testDb, "CX1")).toBe("pending");
+    expect(creditsFor(testDb)).toBe(0);
+  });
 });
 
 describe("POST /recharge/notify/alipay", () => {
-  function signedAlipayBody(orderNo: string, tradeNo: string, tradeStatus: string): string {
+  function signedAlipayBody(
+    orderNo: string,
+    tradeNo: string,
+    tradeStatus: string,
+    totalAmount = "10.00",
+  ): string {
     const params: Record<string, string> = {
       out_trade_no: orderNo,
       trade_status: tradeStatus,
       trade_no: tradeNo,
       app_id: "2021000",
+      total_amount: totalAmount,
     };
     params.sign = rsaSignSha256(buildAlipaySignContent(params), alipayAppPrivPem);
     return new URLSearchParams(params).toString();
@@ -249,5 +279,19 @@ describe("POST /recharge/notify/alipay", () => {
     expect(res.status).not.toBe(500);
     expect(await res.text()).toBe("failure");
     expect(statusFor(testDb, "CX2")).toBe("pending");
+  });
+
+  // Fix 5: a genuinely-signed notify for the wrong amount must not grant
+  // credits. Alipay's route still returns "success" (so the gateway doesn't
+  // retry), but the order is left unfulfilled for manual review.
+  test("genuinely-signed notify with a mismatched amount ACKs but does not grant credits", async () => {
+    const rawBody = signedAlipayBody("CX2", "2026999", "TRADE_SUCCESS", "1.00"); // CX2 expects 10.00
+    const res = await app.handle(
+      new Request("http://localhost/recharge/notify/alipay", { method: "POST", body: rawBody }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("success");
+    expect(statusFor(testDb, "CX2")).toBe("pending");
+    expect(creditsFor(testDb)).toBe(0);
   });
 });

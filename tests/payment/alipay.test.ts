@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
 import { AlipayGateway } from "../../src/payment/alipay";
-import { buildAlipaySignContent, rsaSignSha256 } from "../../src/payment/crypto";
+import {
+  buildAlipayRequestSignContent,
+  buildAlipaySignContent,
+  rsaSignSha256,
+  rsaVerifySha256,
+} from "../../src/payment/crypto";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const appPriv = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -15,7 +20,7 @@ const config = {
   returnUrl: "https://example.com/recharge",
 };
 
-test("createOrder returns a signed redirect url with total_amount in yuan", async () => {
+test("createOrder returns a signed redirect url with total_amount in yuan and a bounded timeout", async () => {
   const gw = new AlipayGateway(config);
   const res = await gw.createOrder({
     orderNo: "CX2",
@@ -30,20 +35,56 @@ test("createOrder returns a signed redirect url with total_amount in yuan", asyn
   const biz = JSON.parse(url.searchParams.get("biz_content")!);
   expect(biz.total_amount).toBe("10.00");
   expect(biz.out_trade_no).toBe("CX2");
+  // Fix 2b: gateway-side expiry aligned with reconcile.ts's ~2h local expiry.
+  expect(biz.timeout_express).toBe("120m");
 });
 
-test("parseNotify verifies a genuine notification", async () => {
+// Alipay's REQUEST signing rule (createOrder/queryOrder) keeps sign_type in
+// the signed content, unlike the async NOTIFY verification rule
+// (buildAlipaySignContent), which drops it. Before the fix, AlipayGateway.sign
+// used the notify variant for requests, producing a signature the live
+// gateway would reject.
+test("createOrder signs the request with sign_type included (request-signing rule, not notify)", async () => {
+  const gw = new AlipayGateway(config);
+  const res = await gw.createOrder({
+    orderNo: "CX3",
+    amountRmb: 5,
+    credits: 50,
+    subject: "Credits",
+  });
+  const url = new URL((res as { url: string }).url);
+  const params: Record<string, string> = {};
+  for (const [k, v] of url.searchParams.entries()) {
+    params[k] = v;
+  }
+  const sign = params.sign;
+  expect(params.sign_type).toBe("RSA2");
+  expect(rsaVerifySha256(buildAlipayRequestSignContent(params), sign, appPub)).toBe(true);
+  // The notify-verification variant excludes sign_type from the signed
+  // content, so re-verifying with it must fail: this pins down that the two
+  // sign-content builders are genuinely different and createOrder uses the
+  // request one.
+  expect(rsaVerifySha256(buildAlipaySignContent(params), sign, appPub)).toBe(false);
+});
+
+test("parseNotify verifies a genuine notification and reports the paid amount in yuan", async () => {
   const params: Record<string, string> = {
     out_trade_no: "CX2",
     trade_status: "TRADE_SUCCESS",
     trade_no: "2026999",
     app_id: "2021000",
+    total_amount: "10.00",
   };
   params.sign = rsaSignSha256(buildAlipaySignContent(params), appPriv);
   const body = new URLSearchParams(params).toString();
   const gw = new AlipayGateway(config);
   const result = await gw.parseNotify({}, body);
-  expect(result).toEqual({ orderNo: "CX2", success: true, gatewayTxnId: "2026999" });
+  expect(result).toEqual({
+    orderNo: "CX2",
+    success: true,
+    gatewayTxnId: "2026999",
+    amountRmb: 10,
+  });
 });
 
 test("parseNotify rejects a tampered amount", async () => {

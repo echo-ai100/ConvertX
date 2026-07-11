@@ -42,10 +42,24 @@ export function aesGcmDecrypt(
   return decipher.update(body) + decipher.final("utf8");
 }
 
-// 支付宝待签名串:按参数名 ASCII 升序,跳过空值、sign、sign_type
+// 支付宝待签名串:按参数名 ASCII 升序,跳过空值、sign、sign_type。
+// 仅用于验证异步通知(NOTIFY):支付宝在异步通知里不会把 sign_type 计入待验签串。
 export function buildAlipaySignContent(params: Record<string, string>): string {
   return Object.keys(params)
     .filter((k) => k !== "sign" && k !== "sign_type" && params[k] !== "" && params[k] != null)
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join("&");
+}
+
+// 支付宝请求签名待签名串(用于 alipay.trade.page.pay / alipay.trade.query 等主动请求):
+// 按参数名 ASCII 升序,跳过空值和 sign 本身,但保留 sign_type —— 支付宝要求请求签名
+// 必须把 sign_type=RSA2 计入签名内容,这与异步通知验签的规则不同(见上面的
+// buildAlipaySignContent,通知验签要求排除 sign_type)。用错变体会导致请求签名
+// 与支付宝服务端重新计算的签名不一致,网关直接拒绝请求。
+export function buildAlipayRequestSignContent(params: Record<string, string>): string {
+  return Object.keys(params)
+    .filter((k) => k !== "sign" && params[k] !== "" && params[k] != null)
     .sort()
     .map((k) => `${k}=${params[k]}`)
     .join("&");

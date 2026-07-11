@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync, createCipheriv } from "node:crypto";
 import {
   aesGcmDecrypt,
+  buildAlipayRequestSignContent,
   buildAlipaySignContent,
   extractSignedJsonNode,
   rsaSignSha256,
@@ -63,6 +64,42 @@ describe("buildAlipaySignContent", () => {
     expect(content).toBe(
       "app_id=2021&biz_content={}&method=alipay.trade.page.pay&timestamp=2026-01-01",
     );
+  });
+});
+
+// Alipay's request-signing rule (used for createOrder/queryOrder REQUESTS)
+// differs from the async-notify verification rule above: requests must keep
+// sign_type=RSA2 in the signed content, only sign itself is excluded. Using
+// the notify variant (which drops sign_type too) for requests produces a
+// signature the gateway rejects.
+describe("buildAlipayRequestSignContent", () => {
+  test("keeps sign_type in the signed content (unlike buildAlipaySignContent)", () => {
+    const params = {
+      app_id: "2021",
+      biz_content: "{}",
+      sign: "xxx",
+      sign_type: "RSA2",
+      charset: "",
+      method: "alipay.trade.page.pay",
+    };
+    const requestContent = buildAlipayRequestSignContent(params);
+    const notifyContent = buildAlipaySignContent(params);
+    expect(requestContent).toBe(
+      "app_id=2021&biz_content={}&method=alipay.trade.page.pay&sign_type=RSA2",
+    );
+    expect(notifyContent).toBe("app_id=2021&biz_content={}&method=alipay.trade.page.pay");
+    expect(requestContent).not.toBe(notifyContent);
+  });
+
+  test("still excludes sign itself and sorts ASCII ascending, skipping empty values", () => {
+    const content = buildAlipayRequestSignContent({
+      timestamp: "2026-01-01",
+      app_id: "2021",
+      sign: "should-be-excluded",
+      charset: "",
+      sign_type: "RSA2",
+    });
+    expect(content).toBe("app_id=2021&sign_type=RSA2&timestamp=2026-01-01");
   });
 });
 

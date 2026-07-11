@@ -52,9 +52,18 @@ export function makePaymentNotify(deps: PaymentNotifyDeps = defaultDeps) {
       }
 
       if (result.success) {
-        const outcome = deps.fulfillPayment(deps.db, result.orderNo, result.gatewayTxnId);
+        const outcome = deps.fulfillPayment(
+          deps.db,
+          result.orderNo,
+          result.gatewayTxnId,
+          result.amountRmb,
+        );
         if (outcome === "not_found") {
           console.error(`WeChat notify for unknown order_no=${result.orderNo}`);
+        } else if (outcome === "amount_mismatch") {
+          console.error(
+            `WeChat notify amount mismatch for order_no=${result.orderNo}: gateway reported ${result.amountRmb} RMB`,
+          );
         }
       }
 
@@ -77,9 +86,18 @@ export function makePaymentNotify(deps: PaymentNotifyDeps = defaultDeps) {
         return "failure";
       }
 
-      const outcome = deps.fulfillPayment(deps.db, result.orderNo, result.gatewayTxnId);
+      const outcome = deps.fulfillPayment(
+        deps.db,
+        result.orderNo,
+        result.gatewayTxnId,
+        result.amountRmb,
+      );
       if (outcome === "not_found") {
         console.error(`Alipay notify for unknown order_no=${result.orderNo}`);
+      } else if (outcome === "amount_mismatch") {
+        console.error(
+          `Alipay notify amount mismatch for order_no=${result.orderNo}: gateway reported ${result.amountRmb} RMB`,
+        );
       }
 
       return "success";

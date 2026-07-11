@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import type { Database } from "bun:sqlite";
 import QRCode from "qrcode";
 import { BaseHtml } from "../components/base";
 import { Header } from "../components/header";
@@ -27,6 +28,7 @@ import {
 } from "../helpers/recharge";
 import { generateOrderNo } from "../payment/orderNo";
 import { getGateway } from "../payment";
+import type { PaymentMethod } from "../helpers/recharge";
 
 // In-memory cache of WeChat native-pay QR code URLs, keyed by order_no.
 // Not persisted (no payments.code_url column) and not durable across
@@ -50,6 +52,61 @@ function readQrCode(orderNo: string): string | null {
     return null;
   }
   return entry.codeUrl;
+}
+
+// Fix 7: the live-payment pay-wait poller redirects to ?success=1, and the
+// mock-pay flow redirects to ?payment=completed; either one should show the
+// success banner on GET /recharge. Extracted as a pure function (rather than
+// inlined in the JSX) so it's directly unit-testable.
+export function shouldShowSuccessBanner(query: Record<string, unknown>): boolean {
+  return typeof query.success === "string" || query.payment === "completed";
+}
+
+export function isOrderNoCollision(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes("UNIQUE constraint failed") &&
+    error.message.includes("order_no")
+  );
+}
+
+// order_no is Math.random-based (see payment/orderNo.ts) and only unique per
+// second, so a collision with a concurrently-created order is rare but
+// possible under the idx_payments_order_no unique index. Rather than 500ing
+// the request, regenerate order_no once and retry the insert; a second
+// collision is astronomically unlikely and is allowed to propagate to the
+// caller's catch block.
+//
+// `database` and `genOrderNo` are injectable (defaulting to the real db and
+// generateOrderNo) so the collision-retry path is unit-testable against an
+// isolated in-memory sqlite database rather than the production ./data
+// sqlite file.
+export function insertLivePayment(
+  userId: string,
+  amountRmb: number,
+  credits: number,
+  method: PaymentMethod,
+  database: Database = db,
+  genOrderNo: () => string = generateOrderNo,
+): string {
+  const insert = (orderNo: string) =>
+    database
+      .query(
+        "INSERT INTO payments (user_id, amount_rmb, credits_granted, payment_method, payment_status, transaction_id, date_created, order_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(userId, amountRmb, credits, method, "pending", null, new Date().toISOString(), orderNo);
+
+  let orderNo = genOrderNo();
+  try {
+    insert(orderNo);
+  } catch (error) {
+    if (!isOrderNoCollision(error)) {
+      throw error;
+    }
+    orderNo = genOrderNo();
+    insert(orderNo);
+  }
+  return orderNo;
 }
 
 export const recharge = new Elysia()
@@ -99,6 +156,12 @@ export const recharge = new Elysia()
                       : query.error === "expired"
                         ? translate("recharge.payExpired", userLocale)
                         : translate("recharge.rateLimited", userLocale)}
+                  </p>
+                )}
+
+                {shouldShowSuccessBanner(query) && (
+                  <p class="mb-4 text-green-400" safe>
+                    {translate("recharge.paySuccess", userLocale)}
                   </p>
                 )}
 
@@ -253,19 +316,13 @@ export const recharge = new Elysia()
       }
 
       if (PAYMENT_PROVIDER === "live") {
-        const orderNo = generateOrderNo();
-        db.query(
-          "INSERT INTO payments (user_id, amount_rmb, credits_granted, payment_method, payment_status, transaction_id, date_created, order_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        ).run(
-          user.id,
-          pkg.amountRmb,
-          pkg.credits,
-          body.payment_method,
-          "pending",
-          null,
-          new Date().toISOString(),
-          orderNo,
-        );
+        let orderNo: string;
+        try {
+          orderNo = insertLivePayment(user.id, pkg.amountRmb, pkg.credits, body.payment_method);
+        } catch (error) {
+          console.error("Failed to insert live payment order", error);
+          return redirect(`${WEBROOT}/recharge?error=failed`, 302);
+        }
 
         const payment = db
           .query("SELECT * FROM payments WHERE order_no = ?")

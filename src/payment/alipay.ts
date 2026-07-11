@@ -6,6 +6,7 @@ import type {
   QueryResult,
 } from "./gateway";
 import {
+  buildAlipayRequestSignContent,
   buildAlipaySignContent,
   extractSignedJsonNode,
   rsaSignSha256,
@@ -61,8 +62,11 @@ export class AlipayGateway implements PaymentGateway {
     };
   }
 
+  // 支付宝请求签名(用于 createOrder/queryOrder 等主动请求)必须把 sign_type 计入
+  // 待签名串,与异步通知验签(排除 sign_type)的规则不同,因此这里使用
+  // buildAlipayRequestSignContent 而不是 buildAlipaySignContent。
   private sign(params: Record<string, string>): string {
-    return rsaSignSha256(buildAlipaySignContent(params), this.config.privateKeyPem);
+    return rsaSignSha256(buildAlipayRequestSignContent(params), this.config.privateKeyPem);
   }
 
   // 用 URLSearchParams 逐个 append,确保参数值被正确 URL 编码(包括 biz_content 中的 JSON 特殊字符)。
@@ -76,6 +80,11 @@ export class AlipayGateway implements PaymentGateway {
       total_amount: input.amountRmb.toFixed(2),
       subject: input.subject,
       product_code: "FAST_INSTANT_TRADE_PAY",
+      // 支付宝 biz_content.timeout_express:订单允许的最晚付款时间,超过此时间
+      // 支付宝会关闭订单(格式为 数字+单位,单位 m 分钟/h 小时/d 天)。设为 120m 与
+      // reconcile.ts 的 EXPIRE_AFTER_MS(2 小时)对齐,让网关自己尽早停止收款,
+      // 收窄"本地已判定过期但网关仍放行支付"的窗口。
+      timeout_express: "120m",
     };
     const params = {
       ...this.buildPublicParams("alipay.trade.page.pay", bizContent),
@@ -116,12 +125,19 @@ export class AlipayGateway implements PaymentGateway {
     if (!outTradeNo || !tradeNo) {
       return null;
     }
+    // total_amount:本次交易支付的订单金额,单位为人民币元(字符串,如 "10.00")。
+    const totalAmount = params.total_amount;
+    const amountRmb = totalAmount != null ? Number(totalAmount) : NaN;
+    if (!Number.isFinite(amountRmb)) {
+      return null;
+    }
     const tradeStatus = params.trade_status;
     const success = tradeStatus === "TRADE_SUCCESS" || tradeStatus === "TRADE_FINISHED";
     return {
       orderNo: outTradeNo,
       success,
       gatewayTxnId: tradeNo,
+      amountRmb,
     };
   }
 

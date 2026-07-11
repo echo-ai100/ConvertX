@@ -23,13 +23,37 @@ function requireConfig(value: string, name: string): string {
 }
 
 /**
+ * Builds the notify/return callback URLs for a live gateway from PUBLIC_URL.
+ * Pure (no process.env access) so it's directly unit-testable, unlike
+ * getGateway() below whose PUBLIC_URL/WEBROOT are read once at module import
+ * time via helpers/env.
+ *
+ * Throws if publicUrl is missing (a relative callback URL would otherwise be
+ * silently built and handed to the payment gateway, which cannot reach it)
+ * or is not https (gateways refuse or the callback is insecure).
+ */
+export function buildGatewayUrls(
+  method: PaymentMethod,
+  publicUrl: string,
+  webroot: string,
+): { notifyUrl: string; returnUrl: string } {
+  const url = requireConfig(publicUrl, "PUBLIC_URL");
+  if (!url.startsWith("https://")) {
+    throw new Error("PUBLIC_URL must be an https:// URL for live payment gateway callbacks");
+  }
+  return {
+    notifyUrl: `${url}${webroot}/recharge/notify/${method}`,
+    returnUrl: `${url}${webroot}/recharge`,
+  };
+}
+
+/**
  * Assembles a live PaymentGateway for the given method from environment
  * configuration. Throws if required configuration is missing so callers can
  * redirect the user to a config-error page instead of crashing.
  */
 export function getGateway(method: PaymentMethod): PaymentGateway {
-  const notifyUrl = `${PUBLIC_URL}${WEBROOT}/recharge/notify/${method}`;
-  const returnUrl = `${PUBLIC_URL}${WEBROOT}/recharge`;
+  const { notifyUrl, returnUrl } = buildGatewayUrls(method, PUBLIC_URL, WEBROOT);
 
   if (method === "wechat") {
     return new WechatGateway({
