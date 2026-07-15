@@ -144,21 +144,20 @@ ConvertX 默认以 `PAYMENT_PROVIDER=mock` 运行,充值走 `/recharge/mock-pay/
 
 切换到真实收款的步骤:
 
-1. 完成第 2/3 节的商户资质申请,拿到全部凭证。
-2. 设置以下环境变量(缺一个都会导致下单时报 `Missing required payment configuration: XXX`,见 `src/payment/index.ts` 的 `requireConfig`):
-   - `PUBLIC_URL`
-   - `PAYMENT_PROVIDER=live`
-   - `WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_API_V3_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PRIVATE_KEY`、`WECHAT_PLATFORM_CERT`
-   - `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`
-3. 同时需要 `BILLING_ENABLED=true`,充值入口才会对用户开放(见 `canCreateRechargePayment`)。
-4. 重启服务。`PAYMENT_PROVIDER=live` 下单时会调用真实网关的 `createOrder`,微信走扫码页(`/recharge/pay-wait/:paymentId`),支付宝走 302 跳转到收银台。
-5. 建议先用微信/支付宝的**沙箱/仿真环境**(如支付宝的沙箱应用)跑通一遍流程,再切正式商户号。
+1. 完成计划使用网关对应的第 2/3 节商户资质申请,拿到该网关的全部凭证。
+2. 设置两个网关共用的 `PUBLIC_URL` 和 `PAYMENT_PROVIDER=live`。
+3. 只需配置实际使用的支付网关凭证;用户选择某个支付方式下单时,代码才会检查对应的一组配置(缺少时会报 `Missing required payment configuration: XXX`,见 `src/payment/index.ts` 的 `requireConfig`):
+   - 使用微信支付时:`WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_API_V3_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PRIVATE_KEY`、`WECHAT_PLATFORM_CERT`
+   - 使用支付宝时:`ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`
+4. 同时需要 `BILLING_ENABLED=true`,充值入口才会对用户开放(见 `canCreateRechargePayment`)。
+5. 重启服务。`PAYMENT_PROVIDER=live` 下单时会调用用户所选网关的 `createOrder`,微信走扫码页(`/recharge/pay-wait/:paymentId`),支付宝走 302 跳转到收银台。
+6. 建议先用所选网关的**沙箱/仿真环境**(如第 3.4 节支付宝沙箱)跑通一遍流程,再切正式商户号。
 
 只要有任一网关暂时没配置齐全(例如只开通了微信),另一网关的按钮点击后会在下单阶段捕获异常并跳回 `/recharge?error=payment-config`,不会导致整个页面报错。
 
 ## 5. 部署示例(docker-compose 环境变量)
 
-PEM 类型的变量建议使用 `\n` 转义的单行字符串放进环境变量(docker-compose 的 `environment:` 是逐行文本,不方便放多行证书),部署时程序按字符串原样传给加解密函数,只要 Node/Bun 的 `crypto` 能解析出合法 PEM 即可(实际换行符还是真实的 `\n` 字节,不是字面 `\` + `n`,常见做法是在部署脚本里用 `sed`/`envsubst` 把证书文件内容读入并替换真实换行为 `\n` 后再赋值,或使用支持多行的 `.env` 文件/secret 挂载)。
+PEM 类型的变量建议使用 `\n` 转义的单行字符串放进环境变量(docker-compose 的 `environment:` 是逐行文本,不方便放多行证书),部署时程序按字符串原样传给加解密函数,只要 Node/Bun 的 `crypto` 能解析出合法 PEM 即可(实际换行符还是真实的 `\n` 字节,不是字面 `\` + `n`,常见做法是在部署脚本里用 `sed`/`envsubst` 把证书文件内容读入并替换真实换行为 `\n` 后再赋值,或使用支持多行的 `.env` 文件/secret 挂载)。以下示例同时配置两个网关;只使用其中一个网关时,可以省略另一组凭证。
 
 ```yaml
 services:
