@@ -105,6 +105,39 @@ ConvertX 使用支付宝**电脑网站支付**(`alipay.trade.page.pay`),下单�
 
 无需在开放平台后台单独配置回调地址,但部分资质审核/工单流程可能要求你提供该地址作为参考,可以按上面的规则手工拼出来提供。
 
+### 3.4 支付宝沙箱联调
+
+沙箱仍使用 `PAYMENT_PROVIDER=live`,区别是 AppID、密钥和网关地址都来自支付宝开放平台的沙箱环境。按以下步骤配置:
+
+1. 在支付宝开放平台进入沙箱控制台,获取**沙箱应用 AppID**,填入 `ALIPAY_APP_ID`。
+2. 为该沙箱应用生成 RSA2 应用密钥对。把**应用私钥**的标准 PEM 内容填入 `ALIPAY_PRIVATE_KEY`,再把配对的**应用公钥**上传到沙箱应用的「接口加签方式」配置中。
+3. 应用公钥上传后,从同一配置页面复制支付宝生成的**支付宝沙箱公钥**,以标准 PEM 格式填入 `ALIPAY_PUBLIC_KEY`。
+4. 为 ConvertX 配置一个支付宝服务器可以访问的公网 HTTPS `PUBLIC_URL`,然后使用以下配置启动服务:
+
+   ```dotenv
+   BILLING_ENABLED=true
+   PAYMENT_PROVIDER=live
+   ALIPAY_APP_ID=<sandbox app id>
+   ALIPAY_PRIVATE_KEY=<sandbox application private key PEM>
+   ALIPAY_PUBLIC_KEY=<Alipay sandbox public key PEM>
+   ALIPAY_GATEWAY_URL=https://openapi-sandbox.dl.alipaydev.com/gateway.do
+   PUBLIC_URL=https://<public callback domain>
+   ```
+
+> [!IMPORTANT]
+> **应用公钥不等于支付宝公钥。** 应用公钥只上传到沙箱控制台,不能填入 `ALIPAY_PUBLIC_KEY`;`ALIPAY_PUBLIC_KEY` 必须填写控制台返回的支付宝沙箱公钥,用于验证支付宝响应和回调签名。
+
+`ALIPAY_GATEWAY_URL` 使用严格白名单:只接受生产地址 `https://openapi.alipay.com/gateway.do` 和沙箱地址 `https://openapi-sandbox.dl.alipaydev.com/gateway.do` 的精确值。两个地址都是 HTTPS;其他域名、HTTP、端口、查询参数、片段或带账号密码的 URL 即使使用 HTTPS 也会被拒绝。正式发布前删除该变量或将其清空,ConvertX 就会恢复使用生产网关。
+
+`PUBLIC_URL` 及自动生成的 `/recharge/notify/alipay` 回调必须能从公网访问,有效的 HTTPS 证书和反向代理也必须允许支付宝服务器访问该路径;仅能在本机或内网打开的地址无法完成异步到账。
+
+沙箱最终验收时,使用沙箱买家账号从 `/recharge` 完成一笔充值,并确认:
+
+- [ ] 浏览器支付后返回 `/recharge`。
+- [ ] 对应 `payments` 记录的 `payment_status` 为 `completed`。
+- [ ] 用户积分只增加一次,重复通知不会重复入账。
+- [ ] `credit_transactions` 表存在一条 `type='recharge'` 的对应流水。
+
 ## 4. 从 mock 切换到 live
 
 ConvertX 默认以 `PAYMENT_PROVIDER=mock` 运行,充值走 `/recharge/mock-pay/:paymentId` 的"模拟支付成功"按钮,不依赖任何网关配置,适合本地开发和演示。
