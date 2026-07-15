@@ -1,5 +1,6 @@
 import {
   ALIPAY_APP_ID,
+  ALIPAY_GATEWAY_URL,
   ALIPAY_PRIVATE_KEY,
   ALIPAY_PUBLIC_KEY,
   PUBLIC_URL,
@@ -15,11 +16,17 @@ import { AlipayGateway } from "./alipay";
 import type { PaymentGateway, PaymentMethod } from "./gateway";
 import { WechatGateway } from "./wechat";
 
+const DEFAULT_ALIPAY_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
+
 function requireConfig(value: string, name: string): string {
   if (!value) {
     throw new Error(`Missing required payment configuration: ${name}`);
   }
   return value;
+}
+
+export function resolveAlipayGatewayUrl(configuredUrl: string): string {
+  return configuredUrl.trim() || DEFAULT_ALIPAY_GATEWAY_URL;
 }
 
 /**
@@ -73,5 +80,6 @@ export function getGateway(method: PaymentMethod): PaymentGateway {
     alipayPublicKeyPem: requireConfig(ALIPAY_PUBLIC_KEY, "ALIPAY_PUBLIC_KEY"),
     notifyUrl,
     returnUrl,
+    gatewayUrl: resolveAlipayGatewayUrl(ALIPAY_GATEWAY_URL),
   });
 }

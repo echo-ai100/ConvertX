@@ -1,5 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { buildGatewayUrls } from "../../src/payment";
+import { buildGatewayUrls, resolveAlipayGatewayUrl } from "../../src/payment";
+
+describe("resolveAlipayGatewayUrl", () => {
+  test("uses the production gateway by default", () => {
+    expect(resolveAlipayGatewayUrl("")).toBe("https://openapi.alipay.com/gateway.do");
+  });
+
+  test("uses a configured sandbox gateway", () => {
+    expect(resolveAlipayGatewayUrl("https://openapi-sandbox.dl.alipaydev.com/gateway.do")).toBe(
+      "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+    );
+  });
+});
 
 /**
  * getGateway() itself reads PUBLIC_URL/WEBROOT from helpers/env at module
