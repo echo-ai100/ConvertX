@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { buildGatewayUrls, resolveAlipayGatewayUrl } from "../../src/payment";
+import { DEFAULT_ALIPAY_GATEWAY_URL } from "../../src/payment/alipay";
 
 describe("resolveAlipayGatewayUrl", () => {
   test("uses the production gateway by default", () => {
-    expect(resolveAlipayGatewayUrl("")).toBe("https://openapi.alipay.com/gateway.do");
+    expect(resolveAlipayGatewayUrl("")).toBe(DEFAULT_ALIPAY_GATEWAY_URL);
   });
 
   test("uses a configured sandbox gateway", () => {

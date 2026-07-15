@@ -39,6 +39,21 @@ test("createOrder returns a signed redirect url with total_amount in yuan and a 
   expect(biz.timeout_express).toBe("120m");
 });
 
+test("createOrder uses the configured sandbox gateway origin", async () => {
+  const gatewayUrl = "https://openapi-sandbox.dl.alipaydev.com/gateway.do";
+  const gw = new AlipayGateway({ ...config, gatewayUrl });
+  const res = await gw.createOrder({
+    orderNo: "CX-SANDBOX",
+    amountRmb: 10,
+    credits: 100,
+    subject: "Credits",
+  });
+  expect(res.kind).toBe("redirect");
+  const url = new URL((res as { url: string }).url);
+  expect(url.origin).toBe("https://openapi-sandbox.dl.alipaydev.com");
+  expect(url.pathname).toBe("/gateway.do");
+});
+
 // Alipay's REQUEST signing rule (createOrder/queryOrder) keeps sign_type in
 // the signed content, unlike the async NOTIFY verification rule
 // (buildAlipaySignContent), which drops it. Before the fix, AlipayGateway.sign

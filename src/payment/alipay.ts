@@ -22,7 +22,7 @@ export type AlipayGatewayConfig = {
   gatewayUrl?: string;
 };
 
-const DEFAULT_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
+export const DEFAULT_ALIPAY_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
 
 type FetchFn = typeof fetch;
 
@@ -36,7 +36,7 @@ export class AlipayGateway implements PaymentGateway {
   }
 
   private get gatewayUrl(): string {
-    return this.config.gatewayUrl ?? DEFAULT_GATEWAY_URL;
+    return this.config.gatewayUrl ?? DEFAULT_ALIPAY_GATEWAY_URL;
   }
 
   // 支付宝要求 timestamp 为中国标准时间(UTC+8),与服务器本地时区无关,

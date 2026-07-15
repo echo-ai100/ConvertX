@@ -39,4 +39,48 @@ describe("validateProductionConfig", () => {
       }),
     ).toEqual({ ok: true });
   });
+  test("live payment rejects an http Alipay gateway URL", () => {
+    const result = validateProductionConfig({
+      NODE_ENV: "production",
+      JWT_SECRET: "a".repeat(32),
+      PAYMENT_PROVIDER: "live",
+      PUBLIC_URL: "https://pay.example.com",
+      ALIPAY_GATEWAY_URL: "http://localhost:8080/gateway.do",
+    });
+    expect(result.ok).toBe(false);
+    expect((result as { errors: string[] }).errors.join()).toContain("ALIPAY_GATEWAY_URL");
+  });
+  test("live payment rejects a malformed Alipay gateway URL", () => {
+    const result = validateProductionConfig({
+      NODE_ENV: "production",
+      JWT_SECRET: "a".repeat(32),
+      PAYMENT_PROVIDER: "live",
+      PUBLIC_URL: "https://pay.example.com",
+      ALIPAY_GATEWAY_URL: "https://",
+    });
+    expect(result.ok).toBe(false);
+    expect((result as { errors: string[] }).errors.join()).toContain("ALIPAY_GATEWAY_URL");
+  });
+  test("live payment accepts an https Alipay sandbox gateway URL", () => {
+    expect(
+      validateProductionConfig({
+        NODE_ENV: "production",
+        JWT_SECRET: "a".repeat(32),
+        PAYMENT_PROVIDER: "live",
+        PUBLIC_URL: "https://pay.example.com",
+        ALIPAY_GATEWAY_URL: "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+      }),
+    ).toEqual({ ok: true });
+  });
+  test("live payment allows an empty Alipay gateway URL", () => {
+    expect(
+      validateProductionConfig({
+        NODE_ENV: "production",
+        JWT_SECRET: "a".repeat(32),
+        PAYMENT_PROVIDER: "live",
+        PUBLIC_URL: "https://pay.example.com",
+        ALIPAY_GATEWAY_URL: "",
+      }),
+    ).toEqual({ ok: true });
+  });
 });

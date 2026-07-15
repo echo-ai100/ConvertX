@@ -16,6 +16,16 @@ export function validateProductionConfig(
     if (!publicUrl.startsWith("https://")) {
       errors.push("PUBLIC_URL must be set to an https:// address when PAYMENT_PROVIDER=live.");
     }
+    const alipayGatewayUrl = env.ALIPAY_GATEWAY_URL?.trim() ?? "";
+    if (alipayGatewayUrl) {
+      try {
+        if (new URL(alipayGatewayUrl).protocol !== "https:") {
+          errors.push("ALIPAY_GATEWAY_URL must be a valid https:// address when configured.");
+        }
+      } catch {
+        errors.push("ALIPAY_GATEWAY_URL must be a valid https:// address when configured.");
+      }
+    }
   }
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }

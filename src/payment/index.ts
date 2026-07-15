@@ -12,11 +12,9 @@ import {
   WECHAT_PLATFORM_CERT,
   WECHAT_PRIVATE_KEY,
 } from "../helpers/env";
-import { AlipayGateway } from "./alipay";
+import { AlipayGateway, DEFAULT_ALIPAY_GATEWAY_URL } from "./alipay";
 import type { PaymentGateway, PaymentMethod } from "./gateway";
 import { WechatGateway } from "./wechat";
-
-const DEFAULT_ALIPAY_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
 
 function requireConfig(value: string, name: string): string {
   if (!value) {
