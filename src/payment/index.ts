@@ -12,19 +12,17 @@ import {
   WECHAT_PLATFORM_CERT,
   WECHAT_PRIVATE_KEY,
 } from "../helpers/env";
-import { AlipayGateway, DEFAULT_ALIPAY_GATEWAY_URL } from "./alipay";
+import { AlipayGateway, resolveAlipayGatewayUrl } from "./alipay";
 import type { PaymentGateway, PaymentMethod } from "./gateway";
 import { WechatGateway } from "./wechat";
+
+export { resolveAlipayGatewayUrl } from "./alipay";
 
 function requireConfig(value: string, name: string): string {
   if (!value) {
     throw new Error(`Missing required payment configuration: ${name}`);
   }
   return value;
-}
-
-export function resolveAlipayGatewayUrl(configuredUrl: string): string {
-  return configuredUrl.trim() || DEFAULT_ALIPAY_GATEWAY_URL;
 }
 
 /**

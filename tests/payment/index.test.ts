@@ -1,16 +1,32 @@
 import { describe, expect, test } from "bun:test";
 import { buildGatewayUrls, resolveAlipayGatewayUrl } from "../../src/payment";
-import { DEFAULT_ALIPAY_GATEWAY_URL } from "../../src/payment/alipay";
 
 describe("resolveAlipayGatewayUrl", () => {
   test("uses the production gateway by default", () => {
-    expect(resolveAlipayGatewayUrl("")).toBe(DEFAULT_ALIPAY_GATEWAY_URL);
+    expect(resolveAlipayGatewayUrl("")).toBe("https://openapi.alipay.com/gateway.do");
+  });
+
+  test("uses a configured production gateway unchanged", () => {
+    expect(resolveAlipayGatewayUrl("https://openapi.alipay.com/gateway.do")).toBe(
+      "https://openapi.alipay.com/gateway.do",
+    );
   });
 
   test("uses a configured sandbox gateway", () => {
     expect(resolveAlipayGatewayUrl("https://openapi-sandbox.dl.alipaydev.com/gateway.do")).toBe(
       "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
     );
+  });
+
+  test.each([
+    ["an arbitrary HTTPS host", "https://example.com/gateway.do"],
+    ["a private HTTPS host", "https://127.0.0.1/gateway.do"],
+    ["credentials", "https://user:pass@openapi.alipay.com/gateway.do"],
+    ["a non-default port", "https://openapi.alipay.com:8443/gateway.do"],
+    ["a query string", "https://openapi.alipay.com/gateway.do?target=other"],
+    ["a fragment", "https://openapi.alipay.com/gateway.do#other"],
+  ])("rejects %s", (_description, gatewayUrl) => {
+    expect(() => resolveAlipayGatewayUrl(gatewayUrl)).toThrow(/ALIPAY_GATEWAY_URL/);
   });
 });
 

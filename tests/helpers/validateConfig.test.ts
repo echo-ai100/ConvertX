@@ -61,6 +61,24 @@ describe("validateProductionConfig", () => {
     expect(result.ok).toBe(false);
     expect((result as { errors: string[] }).errors.join()).toContain("ALIPAY_GATEWAY_URL");
   });
+  test.each([
+    ["an arbitrary HTTPS host", "https://example.com/gateway.do"],
+    ["a private HTTPS host", "https://127.0.0.1/gateway.do"],
+    ["credentials", "https://user:pass@openapi.alipay.com/gateway.do"],
+    ["a non-default port", "https://openapi.alipay.com:8443/gateway.do"],
+    ["a query string", "https://openapi.alipay.com/gateway.do?target=other"],
+    ["a fragment", "https://openapi.alipay.com/gateway.do#other"],
+  ])("live payment rejects %s in the Alipay gateway URL", (_description, gatewayUrl) => {
+    const result = validateProductionConfig({
+      NODE_ENV: "production",
+      JWT_SECRET: "a".repeat(32),
+      PAYMENT_PROVIDER: "live",
+      PUBLIC_URL: "https://pay.example.com",
+      ALIPAY_GATEWAY_URL: gatewayUrl,
+    });
+    expect(result.ok).toBe(false);
+    expect((result as { errors: string[] }).errors.join()).toContain("ALIPAY_GATEWAY_URL");
+  });
   test("live payment accepts an https Alipay sandbox gateway URL", () => {
     expect(
       validateProductionConfig({

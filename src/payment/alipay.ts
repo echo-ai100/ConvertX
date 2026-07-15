@@ -23,6 +23,20 @@ export type AlipayGatewayConfig = {
 };
 
 export const DEFAULT_ALIPAY_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
+export const ALIPAY_SANDBOX_GATEWAY_URL = "https://openapi-sandbox.dl.alipaydev.com/gateway.do";
+
+export function resolveAlipayGatewayUrl(configuredUrl: string): string {
+  if (configuredUrl === "") {
+    return DEFAULT_ALIPAY_GATEWAY_URL;
+  }
+  if (
+    configuredUrl === DEFAULT_ALIPAY_GATEWAY_URL ||
+    configuredUrl === ALIPAY_SANDBOX_GATEWAY_URL
+  ) {
+    return configuredUrl;
+  }
+  throw new Error("ALIPAY_GATEWAY_URL must be an exact official production or sandbox gateway URL");
+}
 
 type FetchFn = typeof fetch;
 
@@ -36,7 +50,7 @@ export class AlipayGateway implements PaymentGateway {
   }
 
   private get gatewayUrl(): string {
-    return this.config.gatewayUrl ?? DEFAULT_ALIPAY_GATEWAY_URL;
+    return resolveAlipayGatewayUrl(this.config.gatewayUrl ?? "");
   }
 
   // 支付宝要求 timestamp 为中国标准时间(UTC+8),与服务器本地时区无关,

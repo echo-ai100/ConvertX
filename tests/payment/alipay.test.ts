@@ -139,6 +139,29 @@ describe("queryOrder", () => {
     expect(await gw.queryOrder("CX2")).toBe("paid");
   });
 
+  test("uses the configured sandbox gateway for query requests", async () => {
+    const node =
+      '{"code":"10000","msg":"Success","out_trade_no":"CX2","trade_no":"2026999","trade_status":"TRADE_SUCCESS"}';
+    let requestedUrl = "";
+    const fakeFetch = async (input: string | URL | Request) => {
+      requestedUrl = String(input);
+      return new Response(signedEnvelope(node), { status: 200 });
+    };
+    const gw = new AlipayGateway(
+      {
+        ...config,
+        gatewayUrl: "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+      },
+      fakeFetch as typeof fetch,
+    );
+
+    expect(await gw.queryOrder("CX2")).toBe("paid");
+    const url = new URL(requestedUrl);
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+    );
+  });
+
   test("maps TRADE_FINISHED to paid, WAIT_BUYER_PAY to pending, TRADE_CLOSED to closed", async () => {
     const gw = new AlipayGateway(
       config,
