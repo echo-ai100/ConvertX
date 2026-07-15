@@ -73,6 +73,7 @@ export const WECHAT_CERT_SERIAL = process.env.WECHAT_CERT_SERIAL ?? "";
 export const WECHAT_PRIVATE_KEY = process.env.WECHAT_PRIVATE_KEY ?? "";
 export const WECHAT_PLATFORM_CERT = process.env.WECHAT_PLATFORM_CERT ?? "";
 export const ALIPAY_APP_ID = process.env.ALIPAY_APP_ID ?? "";
+export const ALIPAY_SELLER_ID = process.env.ALIPAY_SELLER_ID ?? "";
 export const ALIPAY_PRIVATE_KEY = process.env.ALIPAY_PRIVATE_KEY ?? "";
 export const ALIPAY_PUBLIC_KEY = process.env.ALIPAY_PUBLIC_KEY ?? "";
 export const ALIPAY_GATEWAY_URL = process.env.ALIPAY_GATEWAY_URL ?? "";

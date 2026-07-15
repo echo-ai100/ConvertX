@@ -15,6 +15,7 @@ import {
 
 export type AlipayGatewayConfig = {
   appId: string;
+  sellerId: string;
   privateKeyPem: string;
   alipayPublicKeyPem: string;
   notifyUrl: string;
@@ -131,6 +132,9 @@ export class AlipayGateway implements PaymentGateway {
     const signContent = buildAlipaySignContent(params);
     const verified = rsaVerifySha256(signContent, sign, this.config.alipayPublicKeyPem);
     if (!verified) {
+      return null;
+    }
+    if (params.app_id !== this.config.appId || params.seller_id !== this.config.sellerId) {
       return null;
     }
 

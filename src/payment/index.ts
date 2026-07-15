@@ -3,6 +3,7 @@ import {
   ALIPAY_GATEWAY_URL,
   ALIPAY_PRIVATE_KEY,
   ALIPAY_PUBLIC_KEY,
+  ALIPAY_SELLER_ID,
   PUBLIC_URL,
   WEBROOT,
   WECHAT_API_V3_KEY,
@@ -12,11 +13,53 @@ import {
   WECHAT_PLATFORM_CERT,
   WECHAT_PRIVATE_KEY,
 } from "../helpers/env";
-import { AlipayGateway, resolveAlipayGatewayUrl } from "./alipay";
+import { AlipayGateway, resolveAlipayGatewayUrl, type AlipayGatewayConfig } from "./alipay";
 import type { PaymentGateway, PaymentMethod } from "./gateway";
-import { WechatGateway } from "./wechat";
+import { WechatGateway, type WechatGatewayConfig } from "./wechat";
 
 export { resolveAlipayGatewayUrl } from "./alipay";
+
+export type GatewayRuntimeConfig = {
+  publicUrl: string;
+  webroot: string;
+  wechatAppId: string;
+  wechatMchId: string;
+  wechatApiV3Key: string;
+  wechatCertSerial: string;
+  wechatPrivateKey: string;
+  wechatPlatformCert: string;
+  alipayAppId: string;
+  alipaySellerId: string;
+  alipayPrivateKey: string;
+  alipayPublicKey: string;
+  alipayGatewayUrl: string;
+};
+
+export type GatewayFactories = {
+  createWechat(config: WechatGatewayConfig): PaymentGateway;
+  createAlipay(config: AlipayGatewayConfig): PaymentGateway;
+};
+
+const defaultRuntimeConfig: GatewayRuntimeConfig = {
+  publicUrl: PUBLIC_URL,
+  webroot: WEBROOT,
+  wechatAppId: WECHAT_APP_ID,
+  wechatMchId: WECHAT_MCH_ID,
+  wechatApiV3Key: WECHAT_API_V3_KEY,
+  wechatCertSerial: WECHAT_CERT_SERIAL,
+  wechatPrivateKey: WECHAT_PRIVATE_KEY,
+  wechatPlatformCert: WECHAT_PLATFORM_CERT,
+  alipayAppId: ALIPAY_APP_ID,
+  alipaySellerId: ALIPAY_SELLER_ID,
+  alipayPrivateKey: ALIPAY_PRIVATE_KEY,
+  alipayPublicKey: ALIPAY_PUBLIC_KEY,
+  alipayGatewayUrl: ALIPAY_GATEWAY_URL,
+};
+
+const defaultFactories: GatewayFactories = {
+  createWechat: (config) => new WechatGateway(config),
+  createAlipay: (config) => new AlipayGateway(config),
+};
 
 function requireConfig(value: string, name: string): string {
   if (!value) {
@@ -55,27 +98,34 @@ export function buildGatewayUrls(
  * configuration. Throws if required configuration is missing so callers can
  * redirect the user to a config-error page instead of crashing.
  */
-export function getGateway(method: PaymentMethod): PaymentGateway {
-  const { notifyUrl, returnUrl } = buildGatewayUrls(method, PUBLIC_URL, WEBROOT);
+export function getGateway(
+  method: PaymentMethod,
+  runtimeOverrides: Partial<GatewayRuntimeConfig> = {},
+  factoryOverrides: Partial<GatewayFactories> = {},
+): PaymentGateway {
+  const runtime = { ...defaultRuntimeConfig, ...runtimeOverrides };
+  const factories = { ...defaultFactories, ...factoryOverrides };
+  const { notifyUrl, returnUrl } = buildGatewayUrls(method, runtime.publicUrl, runtime.webroot);
 
   if (method === "wechat") {
-    return new WechatGateway({
-      appId: requireConfig(WECHAT_APP_ID, "WECHAT_APP_ID"),
-      mchId: requireConfig(WECHAT_MCH_ID, "WECHAT_MCH_ID"),
-      apiV3Key: requireConfig(WECHAT_API_V3_KEY, "WECHAT_API_V3_KEY"),
-      serial: requireConfig(WECHAT_CERT_SERIAL, "WECHAT_CERT_SERIAL"),
-      privateKeyPem: requireConfig(WECHAT_PRIVATE_KEY, "WECHAT_PRIVATE_KEY"),
-      platformCertPem: requireConfig(WECHAT_PLATFORM_CERT, "WECHAT_PLATFORM_CERT"),
+    return factories.createWechat({
+      appId: requireConfig(runtime.wechatAppId, "WECHAT_APP_ID"),
+      mchId: requireConfig(runtime.wechatMchId, "WECHAT_MCH_ID"),
+      apiV3Key: requireConfig(runtime.wechatApiV3Key, "WECHAT_API_V3_KEY"),
+      serial: requireConfig(runtime.wechatCertSerial, "WECHAT_CERT_SERIAL"),
+      privateKeyPem: requireConfig(runtime.wechatPrivateKey, "WECHAT_PRIVATE_KEY"),
+      platformCertPem: requireConfig(runtime.wechatPlatformCert, "WECHAT_PLATFORM_CERT"),
       notifyUrl,
     });
   }
 
-  return new AlipayGateway({
-    appId: requireConfig(ALIPAY_APP_ID, "ALIPAY_APP_ID"),
-    privateKeyPem: requireConfig(ALIPAY_PRIVATE_KEY, "ALIPAY_PRIVATE_KEY"),
-    alipayPublicKeyPem: requireConfig(ALIPAY_PUBLIC_KEY, "ALIPAY_PUBLIC_KEY"),
+  return factories.createAlipay({
+    appId: requireConfig(runtime.alipayAppId, "ALIPAY_APP_ID"),
+    sellerId: requireConfig(runtime.alipaySellerId, "ALIPAY_SELLER_ID"),
+    privateKeyPem: requireConfig(runtime.alipayPrivateKey, "ALIPAY_PRIVATE_KEY"),
+    alipayPublicKeyPem: requireConfig(runtime.alipayPublicKey, "ALIPAY_PUBLIC_KEY"),
     notifyUrl,
     returnUrl,
-    gatewayUrl: resolveAlipayGatewayUrl(ALIPAY_GATEWAY_URL),
+    gatewayUrl: resolveAlipayGatewayUrl(runtime.alipayGatewayUrl),
   });
 }

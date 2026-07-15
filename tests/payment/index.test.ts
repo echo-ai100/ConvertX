@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildGatewayUrls, resolveAlipayGatewayUrl } from "../../src/payment";
+import { buildGatewayUrls, getGateway, resolveAlipayGatewayUrl } from "../../src/payment";
+import type { AlipayGatewayConfig } from "../../src/payment/alipay";
+import type { PaymentGateway } from "../../src/payment/gateway";
 
 describe("resolveAlipayGatewayUrl", () => {
   test("uses the production gateway by default", () => {
@@ -59,5 +61,35 @@ describe("buildGatewayUrls", () => {
     expect(buildGatewayUrls("alipay", "https://example.com", "").notifyUrl).toBe(
       "https://example.com/recharge/notify/alipay",
     );
+  });
+});
+
+describe("getGateway", () => {
+  test("forwards the configured Alipay gateway URL and seller ID to the gateway factory", () => {
+    let capturedConfig: AlipayGatewayConfig | undefined;
+    const fakeGateway = {} as PaymentGateway;
+
+    const gateway = getGateway(
+      "alipay",
+      {
+        publicUrl: "https://example.com",
+        webroot: "",
+        alipayAppId: "2021000",
+        alipaySellerId: "2088000",
+        alipayPrivateKey: "private-key",
+        alipayPublicKey: "public-key",
+        alipayGatewayUrl: "https://openapi-sandbox.dl.alipaydev.com/gateway.do",
+      },
+      {
+        createAlipay(config) {
+          capturedConfig = config;
+          return fakeGateway;
+        },
+      },
+    );
+
+    expect(gateway).toBe(fakeGateway);
+    expect(capturedConfig?.gatewayUrl).toBe("https://openapi-sandbox.dl.alipaydev.com/gateway.do");
+    expect(capturedConfig?.sellerId).toBe("2088000");
   });
 });

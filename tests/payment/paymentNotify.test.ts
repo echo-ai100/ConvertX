@@ -85,6 +85,7 @@ const alipayAppPrivPem = alipayKeys.privateKey.export({ type: "pkcs8", format: "
 const alipayAppPubPem = alipayKeys.publicKey.export({ type: "spki", format: "pem" }).toString();
 const alipayConfig = {
   appId: "2021000",
+  sellerId: "2088000",
   privateKeyPem: alipayAppPrivPem,
   alipayPublicKeyPem: alipayAppPubPem,
   notifyUrl: "https://example.com/recharge/notify/alipay",
@@ -243,6 +244,7 @@ describe("POST /recharge/notify/alipay", () => {
       trade_status: tradeStatus,
       trade_no: tradeNo,
       app_id: "2021000",
+      seller_id: "2088000",
       total_amount: totalAmount,
     };
     params.sign = rsaSignSha256(buildAlipaySignContent(params), alipayAppPrivPem);

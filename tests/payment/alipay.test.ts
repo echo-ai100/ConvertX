@@ -14,6 +14,7 @@ const appPub = publicKey.export({ type: "spki", format: "pem" }).toString();
 
 const config = {
   appId: "2021000",
+  sellerId: "2088000",
   privateKeyPem: appPriv,
   alipayPublicKeyPem: appPub, // 测试里用自己的公钥模拟支付宝公钥
   notifyUrl: "https://example.com/recharge/notify/alipay",
@@ -88,6 +89,7 @@ test("parseNotify verifies a genuine notification and reports the paid amount in
     trade_status: "TRADE_SUCCESS",
     trade_no: "2026999",
     app_id: "2021000",
+    seller_id: "2088000",
     total_amount: "10.00",
   };
   params.sign = rsaSignSha256(buildAlipaySignContent(params), appPriv);
@@ -100,6 +102,36 @@ test("parseNotify verifies a genuine notification and reports the paid amount in
     gatewayTxnId: "2026999",
     amountRmb: 10,
   });
+});
+
+test("parseNotify rejects a signed notification for another Alipay application", async () => {
+  const params: Record<string, string> = {
+    out_trade_no: "CX2",
+    trade_status: "TRADE_SUCCESS",
+    trade_no: "2026999",
+    app_id: "2021999",
+    seller_id: "2088000",
+    total_amount: "10.00",
+  };
+  params.sign = rsaSignSha256(buildAlipaySignContent(params), appPriv);
+
+  const gw = new AlipayGateway(config);
+  expect(await gw.parseNotify({}, new URLSearchParams(params).toString())).toBeNull();
+});
+
+test("parseNotify rejects a signed notification for another Alipay seller", async () => {
+  const params: Record<string, string> = {
+    out_trade_no: "CX2",
+    trade_status: "TRADE_SUCCESS",
+    trade_no: "2026999",
+    app_id: "2021000",
+    seller_id: "2088999",
+    total_amount: "10.00",
+  };
+  params.sign = rsaSignSha256(buildAlipaySignContent(params), appPriv);
+
+  const gw = new AlipayGateway(config);
+  expect(await gw.parseNotify({}, new URLSearchParams(params).toString())).toBeNull();
 });
 
 test("parseNotify rejects a tampered amount", async () => {

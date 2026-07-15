@@ -90,6 +90,7 @@ ConvertX 使用支付宝**电脑网站支付**(`alipay.trade.page.pay`),下单�
 | 环境变量 | 获取位置 | 说明 |
 | --- | --- | --- |
 | `ALIPAY_APP_ID` | 应用详情页顶部 | 支付宝分配的应用 ID |
+| `ALIPAY_SELLER_ID` | 支付宝商家账号/沙箱账号详情中的卖家用户 ID（PID） | 通常以 `2088` 开头，用于确认异步通知属于当前收款账户；不是 AppID |
 | `ALIPAY_PRIVATE_KEY` | 本地使用[支付宝开放平台开发助手](https://opendocs.alipay.com/common/02kipl)生成 RSA2 密钥对,私钥填这里 | 应用私钥,PEM 格式,用于给请求签名 |
 | `ALIPAY_PUBLIC_KEY` | 生成密钥对时把「应用公钥」上传到开放平台「接口加签方式」页面后,页面会显示对应的「**支付宝公钥**」 | 注意不是应用公钥,是支付宝公钥,用于验证支付宝返回/回调的签名 |
 
@@ -109,7 +110,7 @@ ConvertX 使用支付宝**电脑网站支付**(`alipay.trade.page.pay`),下单�
 
 沙箱仍使用 `PAYMENT_PROVIDER=live`,区别是 AppID、密钥和网关地址都来自支付宝开放平台的沙箱环境。按以下步骤配置:
 
-1. 在支付宝开放平台进入沙箱控制台,获取**沙箱应用 AppID**,填入 `ALIPAY_APP_ID`。
+1. 在支付宝开放平台进入沙箱控制台,获取**沙箱应用 AppID**和沙箱商家账号的**卖家用户 ID（PID）**,分别填入 `ALIPAY_APP_ID` 和 `ALIPAY_SELLER_ID`。
 2. 为该沙箱应用生成 RSA2 应用密钥对。把**应用私钥**的标准 PEM 内容填入 `ALIPAY_PRIVATE_KEY`,再把配对的**应用公钥**上传到沙箱应用的「接口加签方式」配置中。
 3. 应用公钥上传后,从同一配置页面复制支付宝生成的**支付宝沙箱公钥**,以标准 PEM 格式填入 `ALIPAY_PUBLIC_KEY`。
 4. 为 ConvertX 配置一个支付宝服务器可以访问的公网 HTTPS `PUBLIC_URL`,然后使用以下配置启动服务:
@@ -118,6 +119,7 @@ ConvertX 使用支付宝**电脑网站支付**(`alipay.trade.page.pay`),下单�
    BILLING_ENABLED=true
    PAYMENT_PROVIDER=live
    ALIPAY_APP_ID=<sandbox app id>
+   ALIPAY_SELLER_ID=<sandbox seller PID>
    ALIPAY_PRIVATE_KEY=<sandbox application private key PEM>
    ALIPAY_PUBLIC_KEY=<Alipay sandbox public key PEM>
    ALIPAY_GATEWAY_URL=https://openapi-sandbox.dl.alipaydev.com/gateway.do
@@ -125,7 +127,7 @@ ConvertX 使用支付宝**电脑网站支付**(`alipay.trade.page.pay`),下单�
    ```
 
 > [!IMPORTANT]
-> **应用公钥不等于支付宝公钥。** 应用公钥只上传到沙箱控制台,不能填入 `ALIPAY_PUBLIC_KEY`;`ALIPAY_PUBLIC_KEY` 必须填写控制台返回的支付宝沙箱公钥,用于验证支付宝响应和回调签名。
+> **应用公钥不等于支付宝公钥。** 应用公钥只上传到沙箱控制台,不能填入 `ALIPAY_PUBLIC_KEY`;`ALIPAY_PUBLIC_KEY` 必须填写控制台返回的支付宝沙箱公钥,用于验证支付宝响应和回调签名。`ALIPAY_SELLER_ID` 是收款账号的 PID,也不是 AppID。
 
 `ALIPAY_GATEWAY_URL` 使用严格白名单:只接受生产地址 `https://openapi.alipay.com/gateway.do` 和沙箱地址 `https://openapi-sandbox.dl.alipaydev.com/gateway.do` 的精确值。两个地址都是 HTTPS;其他域名、HTTP、端口、查询参数、片段或带账号密码的 URL 即使使用 HTTPS 也会被拒绝。正式发布前删除该变量或将其清空,ConvertX 就会恢复使用生产网关。
 
@@ -148,7 +150,7 @@ ConvertX 默认以 `PAYMENT_PROVIDER=mock` 运行,充值走 `/recharge/mock-pay/
 2. 设置两个网关共用的 `PUBLIC_URL` 和 `PAYMENT_PROVIDER=live`。
 3. 只需配置实际使用的支付网关凭证;用户选择某个支付方式下单时,代码才会检查对应的一组配置(缺少时会报 `Missing required payment configuration: XXX`,见 `src/payment/index.ts` 的 `requireConfig`):
    - 使用微信支付时:`WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_API_V3_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PRIVATE_KEY`、`WECHAT_PLATFORM_CERT`
-   - 使用支付宝时:`ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`
+   - 使用支付宝时:`ALIPAY_APP_ID`、`ALIPAY_SELLER_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`
 4. 同时需要 `BILLING_ENABLED=true`,充值入口才会对用户开放(见 `canCreateRechargePayment`)。
 5. 重启服务。`PAYMENT_PROVIDER=live` 下单时会调用用户所选网关的 `createOrder`,微信走扫码页(`/recharge/pay-wait/:paymentId`),支付宝走 302 跳转到收银台。
 6. 建议先用所选网关的**沙箱/仿真环境**(如第 3.4 节支付宝沙箱)跑通一遍流程,再切正式商户号。
@@ -174,6 +176,7 @@ services:
       - WECHAT_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\nMII...\n-----END PRIVATE KEY-----
       - WECHAT_PLATFORM_CERT=-----BEGIN CERTIFICATE-----\nMII...\n-----END CERTIFICATE-----
       - ALIPAY_APP_ID=2021000000000000
+      - ALIPAY_SELLER_ID=2088000000000000
       - ALIPAY_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\nMII...\n-----END PRIVATE KEY-----
       - ALIPAY_PUBLIC_KEY=-----BEGIN PUBLIC KEY-----\nMII...\n-----END PUBLIC KEY-----
 ```
