@@ -78,7 +78,7 @@ export function createPaymentRequest(input: PaymentRequestInput): {
 } {
   if (input.config.provider === "mock") {
     return {
-      paymentUrl: `${input.webroot}/credits/mock-pay/${input.paymentId}?method=${input.method}`,
+      paymentUrl: `${input.webroot}/recharge/mock-pay/${input.paymentId}?method=${input.method}`,
       transactionId: `mock-${input.method}-${input.paymentId}`,
     };
   }
